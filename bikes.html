@@ -94,7 +94,7 @@
   /* ---------- Lerret (blåkopirutenett; JS styrer style.backgroundSize som snap-signal) ---------- */
   #stage{position:fixed;inset:0;top:0;overflow:hidden;touch-action:none;}
   #canvas{
-    position:absolute;top:0;left:0;width:6000px;height:6000px;
+    position:absolute;top:0;left:0;width:12000px;height:12000px;
     transform-origin:0 0;
     background-image:
       linear-gradient(var(--grid-minor) 1px,transparent 1px),
@@ -477,13 +477,64 @@
   .detail-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:2px;}
   .detail-actions .btn{flex:1 1 130px;display:inline-flex;align-items:center;justify-content:center;gap:7px;text-align:center;min-height:44px;}
 
+  /* ---------- Zoomkontroller (flytende, nederst til høyre) ---------- */
+  .zoom-ctl{position:fixed;right:16px;bottom:16px;z-index:25;display:flex;align-items:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;}
+  .zoom-ctl button{background:transparent;border:none;color:var(--ink);font:inherit;cursor:pointer;
+    min-width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:17px;
+    transition:background var(--dur),color var(--dur);}
+  .zoom-ctl button:hover{background:rgba(38,132,230,.1);color:#7db8f0;}
+  .zoom-ctl button+button{border-left:1px solid var(--line);}
+  .zoom-ctl #zoomPct{font:600 11px/1 var(--font-mono);min-width:58px;letter-spacing:.04em;}
+  .zoom-ctl #zoomFit{font-size:12px;font-weight:700;padding:0 12px;}
+  .hint{transition:opacity .6s var(--ease);}
+  .hint.gone{opacity:0;}
+
+  /* ---------- Oversiktsmodus: ved lav zoom erstattes kortinnholdet av stort navn + stelnummer ---------- */
+  .far-label{display:none;}
+  #canvas.far .far-label{display:flex;position:absolute;inset:0;z-index:4;flex-direction:column;justify-content:center;
+    gap:.4em;padding:24px;background:var(--panel);border-radius:inherit;pointer-events:none;}
+  #canvas.far .far-name{font-weight:800;line-height:1.1;color:var(--ink);
+    font-size:min(calc(15px / var(--z,1)),44px);hyphens:auto;
+    display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:break-word;}
+  #canvas.far .far-sub{font-family:var(--font-mono);font-weight:600;color:var(--muted);
+    font-size:min(calc(11px / var(--z,1)),24px);overflow-wrap:anywhere;}
+  #canvas.far .far-price{font-family:var(--font-mono);font-weight:700;color:var(--accent);
+    font-size:min(calc(12px / var(--z,1)),30px);}
+  #canvas.far .card:hover{transform:none;}
+
+  /* ---------- Eksportdialog (stelnummeroversikt) ---------- */
+  #exportModal{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:18px;
+    background:rgba(6,9,13,.72);}
+  #exportModal.show{display:flex;animation:fade .18s ease;}
+  #exportModal.show .editor-card{animation:th-scale-in var(--dur-slow) var(--ease);}
+  .export-opt{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--ink);cursor:pointer;min-height:44px;}
+  .export-opt input{width:18px;height:18px;accent-color:var(--accent-2);}
+  .export-stats{font:500 11px/1.5 var(--font-mono);color:var(--muted);}
+  .export-stats b{color:var(--ink);font-weight:600;}
+  .export-stats .warn{color:var(--accent);}
+  .export-preview{background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:280px;min-height:60px;}
+  .export-preview table{width:100%;border-collapse:collapse;font:500 12px/1.4 var(--font-mono);}
+  .export-preview th{position:sticky;top:0;background:var(--panel-2);text-align:left;padding:8px 12px;
+    font:600 10px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line);}
+  .export-preview td{padding:6px 12px;border-bottom:1px solid var(--line);color:var(--ink);white-space:nowrap;}
+  .export-preview td.nm{color:var(--muted);font-family:var(--font-ui);white-space:normal;}
+  .export-preview tr:last-child td{border-bottom:none;}
+  .export-preview .empty{padding:18px 12px;color:var(--muted);font-size:13px;text-align:center;}
+
+  @media (max-width:640px){
+    .zoom-ctl{right:12px;bottom:12px;}
+    .zoom-ctl #zoomPct{min-width:50px;}
+    .hint{display:none;}
+    #exportBtn{flex:1 1 auto;}
+  }
   @media (max-width:640px){
     header{flex-wrap:wrap;gap:8px;padding:10px 12px;}
     .logo{width:100%;}
     .logo-rule{display:none;}
     .controls{width:100%;margin-left:0;gap:8px;justify-content:flex-start;}
     #snapSize{flex:0 0 auto;min-width:0;font-size:13px;padding:11px 30px 11px 12px;}
-    #bikesBtn,#snapToggle,#resetView,#lockBtn{flex:1 1 auto;}
+    #bikesBtn,#snapToggle,#lockBtn{flex:1 1 auto;}
     .btn{padding:11px 12px;font-size:13px;}
     .card{width:86vw;max-width:340px;}
     .hint{font-size:11px;bottom:12px;padding:7px 12px;width:auto;max-width:92vw;text-align:center;line-height:1.4;}
@@ -520,7 +571,7 @@
       <option value="80">Rutenett 80</option>
       <option value="160">Rutenett 160</option>
     </select>
-    <button class="btn" id="resetView">Nullstill visning</button>
+    <button class="btn" id="exportBtn" title="Last ned varenummer og stelnummer for syklene i butikken">Eksporter stelnr.</button>
   </div>
 </header>
 
@@ -528,7 +579,31 @@
   <div id="canvas"></div>
 </div>
 
-<div class="hint">Dra for å panorere · dobbelttrykk et kort for detaljer · trykk en strekkode for å forstørre · lås opp for å redigere</div>
+<div class="hint" id="hint">Dra for å panorere · rull eller knip for å zoome · dobbelttrykk et kort for detaljer · trykk en strekkode for å forstørre</div>
+
+<div class="zoom-ctl" role="group" aria-label="Zoom">
+  <button id="zoomOut" title="Zoom ut (−)" aria-label="Zoom ut">−</button>
+  <button id="zoomPct" title="Tilbake til 100 %" aria-label="Tilbakestill zoom til 100 prosent">100 %</button>
+  <button id="zoomIn" title="Zoom inn (+)" aria-label="Zoom inn">+</button>
+  <button id="zoomFit" title="Vis alle sykler (0)">Vis alle</button>
+</div>
+
+<div id="exportModal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+  <div class="editor-card">
+    <div class="tb-kicker">Register / Eksport</div>
+    <h2 id="exportTitle">Stelnummeroversigt (PDF)</h2>
+    <div class="export-stats" id="exportStats"></div>
+    <label class="export-opt"><input type="checkbox" id="exportAll"> Ta med sykler som ikke er på utstilling</label>
+    <div class="export-preview" id="exportPreview"></div>
+    <div class="err" id="exportErr"></div>
+    <div class="editor-actions">
+      <button class="btn" id="exportClose">Lukk</button>
+      <span class="spc"></span>
+      <button class="btn" id="exportCopy" title="Kopier som tabell (kan limes inn i Excel)">Kopier</button>
+      <button class="btn primary" id="exportDownload">Last ned PDF</button>
+    </div>
+  </div>
+</div>
 
 <div id="overlay">
   <div class="fs-name" id="fsName"></div>
@@ -627,6 +702,7 @@
 <div id="toast" role="status"></div>
 
 <script src="shared.js?v=17"></script>
+<script src="bikes-export.js?v=1"></script>
 <script>
 /* ================= Supabase config (delt med resten av suiten via shared.js) ================= */
 const sb = window.THelper.sb;
@@ -776,6 +852,11 @@ function makeCard(b){
         ${b.frame&&b.itemNumber&&b.itemNumber!==b.frame?`<div class="barcode-label">VARENR · ${esc(b.itemNumber)}</div>`:''}
       </div>
       <div class="tap-note">Trykk strekkoden for fullskjerm</div>
+    </div>
+    <div class="far-label" aria-hidden="true">
+      <div class="far-name">${esc(b.name)}</div>
+      <div class="far-price">${nok(b.price)}</div>
+      ${(b.frame||b.itemNumber)?`<div class="far-sub">${esc(b.frame||b.itemNumber)}</div>`:''}
     </div>`;
   canvas.appendChild(el);
 
@@ -826,12 +907,19 @@ function renderAll(){
     [...canvas.querySelectorAll('.card')].slice(0,9).forEach((el,i)=>{ el.classList.add('card-enter'); el.style.animationDelay=(i*25)+'ms'; });
   }
 }
-function applyList(list){bikes=list;renderAll();cacheSave();}
+function applyList(list){bikes=list;renderAll();cacheSave();initialFit();}
+/* første gang syklene er tegnet: vis hele utstillingen i stedet for øvre venstre hjørne */
+let _didInitialFit=false;
+function initialFit(){
+  if(_didInitialFit||!bikes.length)return;
+  _didInitialFit=true;
+  requestAnimationFrame(()=>fitAll(false));
+}
 
 function bootFromCache(){
   try{
     const raw=localStorage.getItem(cacheKey());
-    if(raw){const arr=JSON.parse(raw);if(Array.isArray(arr)&&arr.length){bikes=arr;renderAll();}}
+    if(raw){const arr=JSON.parse(raw);if(Array.isArray(arr)&&arr.length){bikes=arr;renderAll();initialFit();}}
   }catch(e){}
 }
 async function loadFromServer(){
@@ -1052,7 +1140,7 @@ function focusCard(b, big){
     const margin=0.88;
     const fitW=(stage.clientWidth*margin)/cw;
     const fitH=(stage.clientHeight*margin)/ch;
-    scale=Math.min(2.5,Math.max(0.5,Math.min(fitW,fitH)));
+    scale=clampZoom(Math.max(0.5,Math.min(fitW,fitH)));
   }
   tx=stage.clientWidth/2  - (b.x+cw/2)*scale;
   ty=stage.clientHeight/2 - (b.y+ch/2)*scale;
@@ -1063,9 +1151,16 @@ function focusCard(b, big){
 
 /* ---------------- Pan + Zoom + Drag ---------------- */
 let tx=0, ty=0, scale=1;
+/* Zoomgrenser: helt ut til 8 % (hele butikken på én skjerm), inn til 250 %. */
+const MIN_ZOOM=0.08, MAX_ZOOM=2.5, FAR_ZOOM=0.42;
+function clampZoom(z){return Math.min(MAX_ZOOM,Math.max(MIN_ZOOM,z));}
+const zoomPct=document.getElementById('zoomPct');
 function applyTransform(animate){
   canvas.style.transition=animate?"transform .35s ease":"none";
   canvas.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`;
+  canvas.style.setProperty('--z',scale);
+  canvas.classList.toggle('far',scale<FAR_ZOOM);   // oversiktsmodus: stort navn i stedet for detaljer
+  if(zoomPct) zoomPct.textContent=Math.round(scale*100)+' %';
 }
 applyTransform();
 
@@ -1120,6 +1215,7 @@ function onMove(e){
     draggingCard.style.left=snapVal(cardStartX+dx)+'px';
     draggingCard.style.top =snapVal(cardStartY+dy)+'px';
   } else if(panning){
+    if(Math.abs(p.x-startX)+Math.abs(p.y-startY)>2)dismissHint();
     tx+=p.x-startX; ty+=p.y-startY;
     startX=p.x;startY=p.y;
     applyTransform();
@@ -1182,7 +1278,11 @@ document.addEventListener('keydown',e=>{
 /* pinch + wheel zoom */
 stage.addEventListener('wheel',e=>{
   e.preventDefault();
-  const factor=e.deltaY<0?1.1:0.9;
+  dismissHint();
+  // proporsjonal med rulleavstanden: jevn på styreflate (knip gir ctrlKey + små deltaer), trinnvis på mushjul
+  const px=e.deltaMode===1?e.deltaY*16:e.deltaMode===2?e.deltaY*400:e.deltaY;
+  const k=e.ctrlKey?0.01:0.0012;
+  const factor=Math.exp(-Math.max(-120,Math.min(120,px))*k);
   zoomAt(e.clientX,e.clientY,factor);
 },{passive:false});
 
@@ -1216,14 +1316,59 @@ stage.addEventListener('touchend',e=>{
   }
 });
 function dist(t){return Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);}
-function zoomAt(cx,cy,factor){
-  const ns=Math.min(2.5,Math.max(0.35,scale*factor));
+function zoomAt(cx,cy,factor,animate){
+  const ns=clampZoom(scale*factor);
   tx=cx-(cx-tx)*(ns/scale);
   ty=cy-(cy-ty)*(ns/scale);
-  scale=ns;applyTransform();
+  scale=ns;applyTransform(animate);
 }
+/* synlig område under toppfeltet */
+function viewRect(){
+  const top=document.querySelector('header').offsetHeight;
+  return {x:0,y:top,w:stage.clientWidth,h:Math.max(100,stage.clientHeight-top-56)};   // 56: zoomkontrollene nederst
+}
+function zoomCenter(factor){const v=viewRect();zoomAt(v.x+v.w/2,v.y+v.h/2,factor,true);}
+/* Zoom og panorer slik at alle kortene på lerretet får plass */
+function fitAll(animate){
+  const cards=[...canvas.querySelectorAll('.card:not(.is-hidden)')];
+  const v=viewRect();
+  if(!cards.length){tx=0;ty=v.y;scale=1;applyTransform(animate);return;}
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  cards.forEach(c=>{
+    const x=parseFloat(c.style.left)||0, y=parseFloat(c.style.top)||0;
+    x0=Math.min(x0,x);y0=Math.min(y0,y);
+    x1=Math.max(x1,x+c.offsetWidth);y1=Math.max(y1,y+c.offsetHeight);
+  });
+  const pad=40;
+  scale=clampZoom(Math.min(1,Math.min((v.w-pad*2)/(x1-x0),(v.h-pad*2)/(y1-y0))));
+  tx=v.x+v.w/2-(x0+x1)/2*scale;
+  ty=v.y+v.h/2-(y0+y1)/2*scale;
+  applyTransform(animate);
+}
+document.getElementById('zoomFit').onclick=()=>fitAll(true);
+document.getElementById('zoomIn').onclick=()=>zoomCenter(1.25);
+document.getElementById('zoomOut').onclick=()=>zoomCenter(0.8);
+zoomPct.onclick=()=>zoomCenter(1/scale);
 
-document.getElementById('resetView').onclick=()=>{tx=0;ty=0;scale=1;applyTransform(true);};
+/* tastatur: + / − / 0 (vis alle) / 1 (100 %) — ikke mens man skriver eller har en dialog åpen */
+function modalOpen(){return ['editor','libraryPanel','partsPanel','detailModal','overlay','exportModal']
+  .some(id=>{const el=document.getElementById(id);return el&&el.classList.contains('show');});}
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||modalOpen())return;
+  const ae=document.activeElement;
+  if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'||ae.tagName==='SELECT'||ae.isContentEditable))return;
+  if(e.key==='+'||e.key==='=')zoomCenter(1.25);
+  else if(e.key==='-'||e.key==='_')zoomCenter(0.8);
+  else if(e.key==='0')fitAll(true);
+  else if(e.key==='1')zoomCenter(1/scale);
+  else return;
+  e.preventDefault();
+});
+
+/* hjelpelinja forsvinner etter første panorering/zoom, eller etter 12 s */
+const hintEl=document.getElementById('hint');
+function dismissHint(){if(hintEl)hintEl.classList.add('gone');}
+setTimeout(dismissHint,12000);
 
 /* ---------------- Fullscreen barcode ---------------- */
 const overlay=document.getElementById('overlay');
@@ -1569,6 +1714,70 @@ delBtn.onclick=async ()=>{
   await doDelete(u);   // shared: closes editor + toasts on success/error
   delBtn.disabled=false;
   resetDelete();
+};
+
+/* ---------------- Eksport: stelnummeroversikt som PDF ---------------- */
+const exportModal=document.getElementById('exportModal');
+const exportAll=document.getElementById('exportAll');
+const exportErr=document.getElementById('exportErr');
+const BX=window.BikesExport;
+let _jspdfLoad=null;
+function loadJsPdf(){   // lastes først når noen eksporterer (~350 kB)
+  if(window.jspdf&&window.jspdf.jsPDF)return Promise.resolve(window.jspdf.jsPDF);
+  if(!_jspdfLoad)_jspdfLoad=new Promise((res,rej)=>{
+    const sc=document.createElement('script');
+    sc.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    sc.onload=()=>window.jspdf&&window.jspdf.jsPDF?res(window.jspdf.jsPDF):rej(new Error('jsPDF mangler'));
+    sc.onerror=()=>{_jspdfLoad=null;rej(new Error('Fikk ikke lastet PDF-modulen. Sjekk nettet.'));};
+    document.head.appendChild(sc);
+  });
+  return _jspdfLoad;
+}
+function exportRows(){return BX.selectRows(bikes,{includeOffDisplay:exportAll.checked});}
+function renderExport(){
+  const rows=exportRows();
+  const missing=BX.missingFrame(bikes,{includeOffDisplay:exportAll.checked});
+  const pages=Math.max(1,Math.ceil(rows.length/BX.ROWS_PER_PAGE));
+  let stats=`<b>${rows.length}</b> sykler · ${esc(T.storeName()||'butikken')} · ${pages} ${pages===1?'side':'sider'}`;
+  if(missing.length){
+    const names=missing.slice(0,4).map(b=>esc(b.name)).join(', ')+(missing.length>4?' …':'');
+    stats+=`<br><span class="warn">${missing.length} mangler stelnummer og er ikke med:</span> ${names}`;
+  }
+  document.getElementById('exportStats').innerHTML=stats;
+  document.getElementById('exportPreview').innerHTML=rows.length
+    ?`<table><thead><tr><th>Varenummer</th><th>Stelnummer</th><th>Sykkel</th></tr></thead><tbody>${
+        rows.map(r=>`<tr><td>${esc(r.itemNumber||'—')}</td><td>${esc(r.frame)}</td><td class="nm">${esc(r.name)}</td></tr>`).join('')
+      }</tbody></table>`
+    :`<div class="empty">Ingen sykler med stelnummer. PDF-en blir et tomt skjema.</div>`;
+  exportErr.textContent='';
+}
+function openExport(){renderExport();exportModal.classList.add('show');loadJsPdf().catch(()=>{});}
+function closeExport(){exportModal.classList.remove('show');}
+document.getElementById('exportBtn').onclick=openExport;
+document.getElementById('exportClose').onclick=closeExport;
+exportAll.onchange=renderExport;
+exportModal.addEventListener('pointerdown',e=>{if(e.target===exportModal)closeExport();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&exportModal.classList.contains('show'))closeExport();});
+document.getElementById('exportDownload').onclick=async e=>{
+  const btn=e.currentTarget;
+  btn.disabled=true;btn.textContent='Lager PDF…';exportErr.textContent='';
+  try{
+    const JsPDF=await loadJsPdf();
+    const blob=BX.buildPdf(JsPDF,exportRows()).output('blob');
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=BX.fileName(T.storeName());
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    toast('Stelnummeroversigt lastet ned.',true);
+  }catch(err){
+    exportErr.textContent=(err&&err.message)||'PDF-eksport feilet.';
+  }finally{
+    btn.disabled=false;btn.textContent='Last ned PDF';
+  }
+};
+document.getElementById('exportCopy').onclick=async()=>{
+  try{await navigator.clipboard.writeText(BX.toTsv(exportRows()));toast('Kopiert. Lim inn i Excel eller e-post.',true);}
+  catch(e){exportErr.textContent='Kunne ikke kopiere til utklippstavlen.';}
 };
 
 /* ---------------- Boot ---------------- */
