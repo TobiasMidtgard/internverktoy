@@ -197,17 +197,19 @@ window.THelper = (function () {
       .th-btn.ghost{background:transparent;border:1px solid var(--th-line);color:var(--th-text);}
       .th-btn.ghost:hover{filter:none;border-color:var(--th-brand-2);}
       :where(button,a,input,select,textarea,[role=button]):focus-visible{outline:2px solid var(--th-yellow);outline-offset:2px;}
-      /* Butikkvelger (stores_v1) — arver tekstfarge så den passer i alle sidehoder */
-      .th-store{display:inline-flex;align-items:center;gap:6px;min-width:0;}
-      .th-store select{appearance:none;-webkit-appearance:none;background:transparent;color:inherit;max-width:44vw;
+      /* Butikkvelger (stores_v1) — arver tekstfarge så den passer i alle sidehoder.
+         :where() gir null spesifisitet, så sidenes egne regler (f.eks. index.html som skjuler
+         den ene av to velgere på stor/liten skjerm) alltid vinner over disse standardene. */
+      :where(.th-store){display:inline-flex;align-items:center;gap:6px;min-width:0;}
+      :where(.th-store) select{appearance:none;-webkit-appearance:none;background:transparent;color:inherit;max-width:44vw;
         border:1px solid rgba(128,140,160,.45);border-radius:8px;min-height:36px;padding:6px 26px 6px 10px;
         font:600 12px/1.2 var(--th-font-ui);cursor:pointer;text-overflow:ellipsis;
         background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
         background-position:calc(100% - 13px) 50%,calc(100% - 9px) 50%;background-size:4px 4px;background-repeat:no-repeat;
         transition:border-color var(--th-dur);}
-      .th-store select:hover{border-color:var(--th-brand-2);}
-      .th-store select:disabled{cursor:default;opacity:.85;}
-      .th-store option{background:var(--th-panel);color:var(--th-text);}`;
+      :where(.th-store) select:hover{border-color:var(--th-brand-2);}
+      :where(.th-store) select:disabled{cursor:default;opacity:.85;}
+      :where(.th-store) option{background:var(--th-panel);color:var(--th-text);}`;
     document.head.appendChild(st);
   }
 
@@ -248,7 +250,6 @@ window.THelper = (function () {
           <div data-pane="reg" hidden>
             <div class="th-f"><label for="thr-name">Fullt navn</label><input id="thr-name" class="thr-name" placeholder="Ola Nordmann"></div>
             <div class="th-f"><label for="thr-tag">Ansattkode (4 bokstaver)</label><input id="thr-tag" class="thr-tag" maxlength="4" placeholder="OLAN" style="text-transform:uppercase"></div>
-            <div class="th-f"><label for="thr-title">Stillingstittel</label><select id="thr-title" class="thr-title">${TITLES.map(t=>`<option ${t==='Butikkmedarbeider'?'selected':''}>${t}</option>`).join('')}</select></div>
             <div class="th-f"><label for="thr-pw">Passord (min. 4 tegn)</label><input id="thr-pw" class="thr-pw" type="password" autocomplete="new-password" placeholder="••••"></div>
             <div class="th-f"><label for="thr-inv">Invitasjonskode (spør butikksjefen)</label><input id="thr-inv" class="thr-inv" autocomplete="off" placeholder="····"></div>
           </div>
@@ -293,7 +294,7 @@ window.THelper = (function () {
             res = await callLogin(tag, pw);
           } else {
             const tag = q('.thr-tag').value.trim().toUpperCase(), pw = q('.thr-pw').value;
-            const name = q('.thr-name').value.trim(), title = q('.thr-title').value, color = '#004595';
+            const name = q('.thr-name').value.trim(), title = null, color = '#004595';   // stillingen settes av butikksjefen (admin_v1)
             const invite = q('.thr-inv').value.trim();
             if (tag.length !== 4) throw new Error('Koden må være 4 bokstaver');
             if (pw.length < 4) throw new Error('Passord må ha minst 4 tegn');

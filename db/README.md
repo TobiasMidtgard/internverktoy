@@ -75,3 +75,16 @@ node --env-file=db/.env db/snapshot.mjs                     # 5. oppdater skjema
   lager i den butikken, én gang per sykkel. Importen må vite lager per butikk:
   `importer/src/stock.js` returnerer `null` til feltet i Thansens søkeindeks er bekreftet,
   og da endres ingen plassering.
+
+## Kontrollpanel (admin_v1)
+
+`admin.html` er kontrollpanelet for butikksjefer og IT: ansatte, roller, butikkmedlemskap,
+passord, utlogging og butikkinnstillinger. Det trenger `supabase/admin_v1.sql`:
+
+```bash
+node --env-file=db/.env db/run.mjs supabase/admin_v1.sql
+node --env-file=db/.env db/run.mjs db/test_admin.sql        # tilgangstest (rulles tilbake)
+```
+
+Fra mobil: lim inn `db/editor/admin_v1.sql` i SQL-editoren (inkluderer også
+`supabase/data_tmid_it.sql`, som tar TMID ut av Fredrikstad og setter tittelen til IT).

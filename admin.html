@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#004595">
+<meta name="robots" content="noindex">
+<title>Kontrollpanel · Thansen Internverktøy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800;900&family=Martian+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  /* Kontrollpanel (admin_v1) — samme «Teknisk presisjon»-språk som wiki/kasse. Tokens: shared.js. */
+  :root{ --bg:#0f1318; --panel:#161b22; --card:#1b212a; --card-h:#222a35; --line:#2a323d;
+    --text:#f1f4f8; --muted:#97a3b2; --primary:#2684e6; --primary-700:#004595; --btn:#1666c4;
+    --yellow:#ffd400; --red:#e30613; --ok:#1aa64d; --link:#7db8f0;
+    --font-ui:'Schibsted Grotesk',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    --font-mono:'Martian Mono',ui-monospace,'Cascadia Mono','Roboto Mono',monospace;
+    --radius:10px; --radius-lg:14px; --grid:rgba(38,132,230,.07);
+    --dur:180ms; --dur-slow:240ms; --ease:cubic-bezier(.16,1,.3,1); }
+  *{box-sizing:border-box;} html,body{margin:0;}
+  body{background:var(--bg);color:var(--text);font:400 15.5px/1.55 var(--font-ui);min-height:100vh;}
+  .topbar{height:4px;background:var(--primary-700);position:sticky;top:0;z-index:11;}
+  header{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--line);
+    position:sticky;top:4px;background:var(--bg);z-index:10;flex-wrap:wrap;
+    background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:26px 26px;}
+  .hub{color:var(--muted);text-decoration:none;font:600 13px var(--font-ui);transition:color var(--dur);}
+  .hub:hover{color:var(--text);}
+  .brand-block{display:flex;flex-direction:column;gap:3px;min-width:0;}
+  .brand-idx{font:600 10px/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);}
+  .brand{font:800 19px/1 var(--font-ui);letter-spacing:.06em;}
+  .sp{margin-left:auto;}
+  button,input,select,textarea{font:inherit;}
+  button:not(:disabled){transition:background var(--dur),border-color var(--dur),color var(--dur),filter var(--dur),transform var(--dur) var(--ease);}
+  button:not(:disabled):active{transform:scale(.98);}
+  button:disabled{opacity:.55;cursor:default;}
+  .btn{background:var(--btn);color:#fff;border:1px solid transparent;border-radius:var(--radius);padding:9px 15px;font:600 14px var(--font-ui);cursor:pointer;display:inline-flex;align-items:center;gap:7px;}
+  .btn:hover{filter:brightness(1.08);}
+  .btn.cta{background:var(--yellow);color:#10151b;font-weight:700;}
+  .btn.ghost{background:transparent;border:1px solid var(--line);color:var(--text);}
+  .btn.ghost:hover{filter:none;border-color:var(--primary);}
+  .btn.danger{background:transparent;border:1px solid rgba(227,6,19,.55);color:#ff6b74;}
+  .btn.danger:hover{background:rgba(227,6,19,.12);filter:none;}
+  .btn.sm{padding:6px 11px;font-size:13px;}
+  .chipbtn{display:inline-flex;align-items:center;gap:7px;background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:6px 12px;font:600 13px var(--font-ui);cursor:pointer;min-height:36px;}
+  .chipbtn:hover{border-color:var(--primary);color:var(--text);}
+  .chipbtn.on{border-color:var(--primary);color:var(--text);}
+  main{max-width:1080px;margin:0 auto;padding:22px 16px 80px;}
+  .tabs{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap;}
+  .tabs button{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:8px 16px;font:600 14px var(--font-ui);cursor:pointer;min-height:40px;}
+  .tabs button.on{background:var(--btn);border-color:var(--btn);color:#fff;}
+  .tabs .n{font:600 11px var(--font-mono);opacity:.8;margin-left:6px;}
+  .bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px;}
+  .bar input[type=search],.bar select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;font:500 16px var(--font-ui);}
+  .bar input[type=search]{flex:1;min-width:200px;}
+  .bar input:focus,.bar select:focus,.f input:focus,.f select:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(38,132,230,.18);}
+  .empty,.gate{border:1px dashed var(--line);border-radius:var(--radius-lg);padding:28px;text-align:center;color:var(--muted);}
+  .gate h2{color:var(--text);margin:0 0 6px;font-size:20px;}
+  /* ansattliste */
+  .list{display:flex;flex-direction:column;gap:8px;}
+  .row{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;background:var(--panel);border:1px solid var(--line);
+    border-radius:var(--radius-lg);padding:12px 14px;cursor:pointer;text-align:left;color:inherit;width:100%;}
+  .row:hover{background:var(--card-h);border-color:rgba(38,132,230,.45);}
+  .av{width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:700 12px var(--font-mono);
+    color:#fff;flex:none;letter-spacing:.04em;}
+  .who{min-width:0;}
+  .who b{font-weight:700;font-size:16px;}
+  .who .tag{font:600 12px var(--font-mono);color:var(--muted);margin-left:8px;}
+  .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px;}
+  .pill{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;font:600 12px/1.6 var(--font-ui);color:var(--muted);}
+  .pill.role-dev{border-color:rgba(255,212,0,.55);color:var(--yellow);}
+  .pill.role-manager{border-color:rgba(38,132,230,.55);color:var(--link);}
+  .pill.store{color:var(--text);}
+  .pill.warn{border-color:rgba(227,6,19,.5);color:#ff8a91;}
+  .side{text-align:right;font:500 12px/1.5 var(--font-mono);color:var(--muted);white-space:nowrap;}
+  @media (max-width:640px){ .row{grid-template-columns:auto 1fr;} .side{grid-column:2;text-align:left;} }
+  /* butikkort */
+  .stores{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);padding:16px;}
+  .card h3{margin:0 0 2px;font-size:18px;}
+  .card .id{font:600 11px var(--font-mono);color:var(--muted);letter-spacing:.06em;}
+  .kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dotted var(--line);font-size:14px;}
+  .kv:last-of-type{border-bottom:0;}
+  .kv span:first-child{color:var(--muted);}
+  .kv code{font:600 13px var(--font-mono);}
+  .card .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+  /* dialog */
+  .ov{position:fixed;inset:0;background:rgba(6,9,13,.72);display:flex;align-items:flex-start;justify-content:center;z-index:1000;padding:4vh 14px;overflow:auto;animation:fade var(--dur) var(--ease);}
+  .dlg{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);width:100%;max-width:520px;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.55);animation:pop var(--dur-slow) var(--ease);}
+  @keyframes fade{from{opacity:0}to{opacity:1}} @keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+  .dlg .k{font:600 11px/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:14px;}
+  .dlg h2{margin:0 0 14px;font-size:21px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  @media (max-width:480px){ .grid2{grid-template-columns:1fr;} }
+  .f{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;}
+  .f label,.lbl{font:600 10.5px/1.2 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+  .f input,.f select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;font:400 16px var(--font-ui);width:100%;}
+  .f input[type=color]{padding:3px;height:44px;cursor:pointer;}
+  .f .hint{font-size:12px;color:var(--muted);}
+  .checks{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px;}
+  .checks label{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;font-size:14px;}
+  .checks label:has(input:checked){border-color:var(--primary);background:rgba(38,132,230,.12);}
+  .checks input{accent-color:var(--primary);}
+  .sect{border-top:1px solid var(--line);margin-top:6px;padding-top:14px;}
+  .dlg .foot{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:16px;}
+  .dlg .foot .left{margin-right:auto;display:flex;gap:8px;flex-wrap:wrap;}
+  .err{color:#ff8a91;font-size:14px;min-height:1.2em;}
+  .note{font-size:13px;color:var(--muted);margin:-4px 0 12px;}
+  .th-ic{width:1em;height:1em;}
+</style>
+</head>
+<body>
+<div class="topbar"></div>
+<header>
+  <a class="hub" href="index.html">‹ Hjem</a>
+  <div class="brand-block"><span class="brand-idx">05 / Administrasjon</span><span class="brand">KONTROLLPANEL</span></div>
+  <span class="sp"></span>
+  <button class="chipbtn" id="authBtn">Logg inn</button>
+</header>
+
+<main>
+  <div id="gate" class="gate" hidden></div>
+  <div id="app" hidden>
+    <nav class="tabs" role="tablist">
+      <button data-tab="people" class="on" role="tab">Ansatte<span class="n" id="nPeople"></span></button>
+      <button data-tab="stores" role="tab">Butikker<span class="n" id="nStores"></span></button>
+    </nav>
+
+    <section id="tab-people">
+      <div class="bar">
+        <input type="search" id="q" placeholder="Søk på navn, kode eller tittel" aria-label="Søk i ansatte">
+        <select id="fStore" aria-label="Filtrer på butikk"></select>
+        <select id="fRole" aria-label="Filtrer på rolle">
+          <option value="">Alle roller</option><option value="coworker">Medarbeider</option>
+          <option value="manager">Butikksjef</option><option value="dev">IT / Dev</option>
+        </select>
+        <button class="btn cta" id="newPerson">+ Ny ansatt</button>
+      </div>
+      <div class="list" id="people"></div>
+    </section>
+
+    <section id="tab-stores" hidden>
+      <div class="bar"><span class="sp"></span><button class="btn cta" id="newStore" hidden>+ Ny butikk</button></div>
+      <div class="stores" id="stores"></div>
+    </section>
+  </div>
+</main>
+
+<script src="shared.js?v=18"></script>
+<script>
+(function(){
+'use strict';
+const T = window.THelper, esc = T.esc;
+const ROLE_LABEL = { coworker: 'Medarbeider', manager: 'Butikksjef', dev: 'IT / Dev' };
+const TITLES = [...T.TITLES, 'IT'];
+const RESERVED = ['Butikksjef', 'IT'];   // bare IT kan gi disse (admin_v1)
+let D = null;                       // admin_overview-svaret
+let tab = 'people';
+
+const $ = id => document.getElementById(id);
+const storeName = id => ((D && D.stores.find(s => s.id === id)) || {}).name || id;
+const isDev = () => D && D.me.role === 'dev';
+const fmtDate = s => s ? new Date(s).toLocaleDateString('nb-NO', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
+const errMsg = e => (e && e.message) || 'ukjent feil';
+const initials = c => (c.tag || '').slice(0, 4);
+
+/* ---------- innlogging ---------- */
+function paintAuth(){
+  const u = T.getUser();
+  $('authBtn').innerHTML = u ? `${T.icon('unlock')} ${esc(u.tag)} · Logg ut` : `${T.icon('lock')} Logg inn`;
+}
+$('authBtn').onclick = async () => {
+  if (T.getUser()) { T.clearSession(); paintAuth(); D = null; render(); T.toast('Logget ut'); return; }
+  const u = await T.authModal('login'); paintAuth(); if (u) load();
+};
+
+function gate(html){ $('app').hidden = true; $('gate').hidden = false; $('gate').innerHTML = html; }
+
+async function load(){
+  paintAuth();
+  if (!T.sb) return gate('<h2>Ingen forbindelse</h2>Kunne ikke laste databaseklienten.');
+  if (!T.getUser()) {
+    gate(`<h2>Logg inn</h2><p>Kontrollpanelet er for butikksjefer og IT.</p><button class="btn" id="gLogin">Logg inn</button>`);
+    $('gLogin').onclick = () => $('authBtn').click();
+    return;
+  }
+  try {
+    D = await T.rpcAuth('admin_overview');
+  } catch (e) {
+    const m = errMsg(e);
+    if (/Logg inn/.test(m)) { T.clearSession(); paintAuth(); return load(); }
+    if (/admin_overview/.test(m) && /function|find/i.test(m))
+      return gate('<h2>Databasen mangler oppdateringen</h2>Kjør <code>supabase/admin_v1.sql</code> først.');
+    return gate(`<h2>Ingen tilgang</h2>${esc(m)}. Kontrollpanelet er for butikksjefer og IT.`);
+  }
+  $('gate').hidden = true; $('app').hidden = false;
+  render();
+}
+
+/* ---------- visning ---------- */
+function render(){
+  if (!D) return load();
+  $('nPeople').textContent = D.coworkers.length;
+  $('nStores').textContent = D.stores.length;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $('tab-people').hidden = tab !== 'people';
+  $('tab-stores').hidden = tab !== 'stores';
+  $('newStore').hidden = !isDev();
+  const cur = $('fStore').value;
+  $('fStore').innerHTML = '<option value="">Alle butikker</option>'
+    + D.stores.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')
+    + (isDev() ? '<option value="__none">Uten butikk</option>' : '');
+  $('fStore').value = cur;
+  renderPeople(); renderStores();
+}
+
+function renderPeople(){
+  const q = $('q').value.trim().toLowerCase(), fs = $('fStore').value, fr = $('fRole').value;
+  const list = D.coworkers.filter(c =>
+    (!q || [c.tag, c.name, c.title].some(v => String(v || '').toLowerCase().includes(q))) &&
+    (!fr || c.role === fr) &&
+    (!fs || (fs === '__none' ? !c.stores.length && !c.other_stores : c.stores.includes(fs))));
+  $('people').innerHTML = list.length ? list.map(c => `
+    <button class="row" data-tag="${esc(c.tag)}">
+      <span class="av" style="background:${esc(c.color || '#004595')}">${esc(initials(c))}</span>
+      <span class="who">
+        <b>${esc(c.name)}</b><span class="tag">${esc(c.tag)}</span>
+        <span class="meta">
+          <span class="pill">${esc(c.title || '—')}</span>
+          ${c.role !== 'coworker' ? `<span class="pill role-${esc(c.role)}">${esc(ROLE_LABEL[c.role] || c.role)}</span>` : ''}
+          ${c.stores.map(s => `<span class="pill store">${esc(storeName(s))}</span>`).join('')}
+          ${c.other_stores ? `<span class="pill">+${c.other_stores} annen butikk</span>` : ''}
+          ${!c.stores.length && !c.other_stores ? '<span class="pill">Ingen butikk</span>' : ''}
+          ${!c.has_account ? '<span class="pill warn">Ingen konto ennå</span>' : ''}
+        </span>
+      </span>
+      <span class="side">${c.sessions ? `${c.sessions} innlogget enhet${c.sessions > 1 ? 'er' : ''}` : 'Ikke innlogget'}<br>Sist: ${fmtDate(c.last_login)}</span>
+    </button>`).join('') : '<div class="empty">Ingen ansatte passer søket.</div>';
+}
+
+function renderStores(){
+  $('stores').innerHTML = D.stores.length ? D.stores.map(s => `
+    <div class="card">
+      <h3>${esc(s.name)}</h3><div class="id">${esc(s.id)}</div>
+      <div style="margin-top:10px">
+        <div class="kv"><span>Ansatte</span><code>${s.members}</code></div>
+        <div class="kv"><span>Invitasjonskode</span><code>${s.invite_code ? esc(s.invite_code) : '—'}</code></div>
+        <div class="kv"><span>Thansen-butikknr.</span><code>${s.thansen_store_id ? esc(s.thansen_store_id) : '—'}</code></div>
+        <div class="kv"><span>Automatisk plassering</span><code>${s.auto_place ? 'På' : 'Av'}</code></div>
+      </div>
+      <div class="acts">
+        <button class="btn ghost sm" data-act="people" data-id="${esc(s.id)}">Vis ansatte</button>
+        <button class="btn ghost sm" data-act="invite" data-id="${esc(s.id)}">Endre invitasjonskode</button>
+        ${isDev() ? `<button class="btn ghost sm" data-act="edit" data-id="${esc(s.id)}">Innstillinger</button>` : ''}
+      </div>
+    </div>`).join('') : '<div class="empty">Ingen butikker.</div>';
+}
+
+/* ---------- dialog ---------- */
+function dialog(html){
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<div class="dlg" role="dialog" aria-modal="true">${html}</div>`;
+  document.body.appendChild(ov);
+  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', onKey);
+  ov.addEventListener('mousedown', e => { if (e.target === ov) close(); });
+  ov.querySelectorAll('[data-close]').forEach(b => b.onclick = close);
+  const first = ov.querySelector('input:not([disabled]),select'); if (first) setTimeout(() => first.focus(), 30);
+  return { ov, close, q: s => ov.querySelector(s) };
+}
+async function busy(btn, fn){
+  const t = btn.innerHTML; btn.disabled = true; btn.textContent = '…';
+  try { return await fn(); } finally { btn.disabled = false; btn.innerHTML = t; }
+}
+const titleOptions = cur => {
+  const opts = TITLES.includes(cur) || !cur ? TITLES : [...TITLES, cur];
+  return opts.map(t => `<option ${t === cur ? 'selected' : ''} ${!isDev() && RESERVED.includes(t) && t !== cur ? 'disabled' : ''}>${esc(t)}</option>`).join('');
+};
+const roleOptions = cur => Object.entries(ROLE_LABEL).map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('');
+const storeChecks = sel => D.stores.map(s => `<label><input type="checkbox" value="${esc(s.id)}" ${sel.includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('')
+  || '<span class="note">Ingen butikker</span>';
+
+function editPerson(tag){
+  const c = D.coworkers.find(x => x.tag === tag); if (!c) return;
+  const me = T.getUser() || {};
+  const canRole = isDev();
+  const self = c.tag === me.tag;
+  // butikksjef forvalter bare medarbeiderne sine; andre butikksjefer og IT endres av IT
+  const lockedDev = !isDev() && c.role !== 'coworker' && !self;
+  const titleLocked = lockedDev || (self && !isDev());
+  const d = dialog(`
+    <div class="k">Ansatt · ${esc(c.tag)}</div>
+    <h2>${esc(c.name)}</h2>
+    ${lockedDev ? '<p class="note">Butikksjefer og IT-kontoer kan bare endres av IT.</p>' : ''}
+    <div class="grid2">
+      <div class="f"><label for="eName">Navn</label><input id="eName" value="${esc(c.name)}"></div>
+      <div class="f"><label for="eTitle">Stillingstittel</label><select id="eTitle" ${titleLocked ? 'disabled' : ''}>${titleOptions(c.title)}</select>
+        ${self && !isDev() ? '<span class="hint">Din egen stilling endres av IT</span>' : ''}</div>
+      <div class="f"><label for="eColor">Farge</label><input id="eColor" type="color" value="${esc(c.color || '#004595')}"></div>
+      <div class="f"><label for="eRole">Tilgangsnivå</label><select id="eRole" ${canRole ? '' : 'disabled'}>${roleOptions(c.role)}</select>
+        ${canRole ? '' : '<span class="hint">Kun IT kan endre</span>'}</div>
+    </div>
+    <div class="lbl">Butikker</div>
+    <div class="checks" id="eStores">${storeChecks(c.stores)}</div>
+    ${c.other_stores ? `<p class="note">Står også i ${c.other_stores} butikk du ikke forvalter.</p>` : ''}
+    <div class="f"><label for="ePw">${c.has_account ? 'Nytt passord' : 'Startpassord (aktiverer kontoen)'}</label>
+      <input id="ePw" type="text" autocomplete="off" placeholder="La stå tom for å beholde">
+      <span class="hint">Logger personen ut på alle enheter. Min. 4 tegn.</span></div>
+    <div class="err" id="eErr"></div>
+    <div class="foot">
+      <span class="left">
+        <button class="btn danger sm" id="eDel" ${self || lockedDev ? 'disabled' : ''}>Slett konto</button>
+        <button class="btn ghost sm" id="eOut" ${!c.sessions || lockedDev ? 'disabled' : ''}>Logg ut overalt</button>
+      </span>
+      <button class="btn ghost" data-close>Avbryt</button>
+      <button class="btn" id="eSave" ${lockedDev ? 'disabled' : ''}>Lagre</button>
+    </div>`);
+  const err = d.q('#eErr');
+  // utnevner IT noen til butikksjef, følger tittelen med (kan overstyres før lagring)
+  d.q('#eRole').onchange = () => {
+    const r = d.q('#eRole').value, t = d.q('#eTitle');
+    if (r === 'manager' && !RESERVED.includes(t.value)) t.value = 'Butikksjef';
+    if (r === 'dev') t.value = 'IT';
+  };
+  d.q('#eSave').onclick = () => busy(d.q('#eSave'), async () => {
+    err.textContent = '';
+    const name = d.q('#eName').value.trim(), title = d.q('#eTitle').value, color = d.q('#eColor').value;
+    const role = d.q('#eRole').value, pw = d.q('#ePw').value.trim();
+    const want = [...d.ov.querySelectorAll('#eStores input:checked')].map(i => i.value);
+    const add = want.filter(s => !c.stores.includes(s)), rem = c.stores.filter(s => !want.includes(s));
+    if (!name) { err.textContent = 'Navn kan ikke være tomt'; return; }
+    if (pw && pw.length < 4) { err.textContent = 'Passord må ha minst 4 tegn'; return; }
+    if (self && role !== c.role && !confirm('Du endrer din egen tilgang. Fortsette?')) return;
+    try {
+      // legg til butikker før fjerning, så en sjef ikke mister tilgangen til personen underveis
+      for (const s of add) await T.rpcAuth('add_store_member', { p_store: s, p_tag: c.tag });
+      if (name !== c.name || title !== c.title || color !== c.color)
+        await T.rpcAuth('update_coworker', { p_tag: c.tag, p_name: name, p_color: color, p_title: title });
+      if (canRole && role !== c.role) await T.rpcAuth('set_role', { p_target: c.tag, p_role: role });
+      if (pw) await T.rpcAuth('reset_password', { p_target: c.tag, p_new: pw });
+      for (const s of rem) await T.rpcAuth('remove_store_member', { p_store: s, p_tag: c.tag });
+      d.close(); T.toast(`${c.tag} er oppdatert`); await reload();
+    } catch (e) { err.textContent = errMsg(e); await reload(true); }
+  });
+  d.q('#eOut').onclick = () => busy(d.q('#eOut'), async () => {
+    try { const n = await T.rpcAuth('admin_logout_everywhere', { p_target: c.tag }); T.toast(`${c.tag} logget ut (${n || 0} enheter)`); d.close(); await reload(); }
+    catch (e) { err.textContent = errMsg(e); }
+  });
+  d.q('#eDel').onclick = () => {
+    d.close();
+    const x = dialog(`
+      <div class="k">Slett konto</div>
+      <h2>Slette ${esc(c.name)}?</h2>
+      <p class="note" style="margin:0 0 12px">Kontoen fjernes fra alle butikker og kan ikke gjenopprettes. Oppgaver og historikk beholdes.
+        Vil du bare fjerne personen fra én butikk, fjern haken for butikken i stedet.</p>
+      <div class="f"><label for="xTag">Skriv ansattkoden ${esc(c.tag)} for å bekrefte</label><input id="xTag" autocomplete="off" style="text-transform:uppercase"></div>
+      <div class="err" id="xErr"></div>
+      <div class="foot"><button class="btn ghost" data-close>Avbryt</button><button class="btn danger" id="xGo">Slett konto</button></div>`);
+    x.q('#xGo').onclick = () => busy(x.q('#xGo'), async () => {
+      if (x.q('#xTag').value.trim().toUpperCase() !== c.tag) { x.q('#xErr').textContent = 'Koden stemmer ikke'; return; }
+      try { await T.rpcAuth('admin_delete_coworker', { p_target: c.tag }); x.close(); T.toast(`${c.tag} er slettet`); await reload(); }
+      catch (e) { x.q('#xErr').textContent = errMsg(e); }
+    });
+  };
+}
+
+function newPerson(){
+  const fs = $('fStore').value;
+  const pre = fs && fs !== '__none' ? [fs] : (D.stores.length === 1 ? [D.stores[0].id] : []);
+  const d = dialog(`
+    <div class="k">Ny ansatt</div>
+    <h2>Legg til ansatt</h2>
+    <div class="grid2">
+      <div class="f"><label for="nName">Fullt navn</label><input id="nName" placeholder="Ola Nordmann"></div>
+      <div class="f"><label for="nTag">Ansattkode (4 tegn)</label><input id="nTag" maxlength="4" placeholder="OLAN" style="text-transform:uppercase"></div>
+      <div class="f"><label for="nTitle">Stillingstittel</label><select id="nTitle">${titleOptions('Butikkmedarbeider')}</select></div>
+      <div class="f"><label for="nColor">Farge</label><input id="nColor" type="color" value="#004595"></div>
+    </div>
+    ${isDev() ? `<div class="f"><label for="nRole">Tilgangsnivå</label><select id="nRole">${roleOptions('coworker')}</select></div>` : ''}
+    <div class="lbl">Butikker</div>
+    <div class="checks" id="nStores">${storeChecks(pre)}</div>
+    <div class="f"><label for="nPw">Startpassord (valgfritt)</label><input id="nPw" type="text" autocomplete="off" placeholder="Tomt: personen registrerer seg selv med invitasjonskoden">
+      <span class="hint">Med passord kan personen logge inn med en gang. Min. 4 tegn.</span></div>
+    <div class="err" id="nErr"></div>
+    <div class="foot"><button class="btn ghost" data-close>Avbryt</button><button class="btn" id="nGo">Legg til</button></div>`);
+  const err = d.q('#nErr');
+  if (isDev()) d.q('#nRole').onchange = () => {
+    const r = d.q('#nRole').value;
+    d.q('#nTitle').value = r === 'manager' ? 'Butikksjef' : r === 'dev' ? 'IT' : 'Butikkmedarbeider';
+  };
+  d.q('#nGo').onclick = () => busy(d.q('#nGo'), async () => {
+    err.textContent = '';
+    const tag = d.q('#nTag').value.trim().toUpperCase(), pw = d.q('#nPw').value.trim();
+    const stores = [...d.ov.querySelectorAll('#nStores input:checked')].map(i => i.value);
+    if (!/^[A-ZÆØÅ0-9]{4}$/.test(tag)) { err.textContent = 'Koden må være 4 tegn (A–Å eller 0–9)'; return; }
+    if (!stores.length && !isDev()) { err.textContent = 'Velg minst én butikk'; return; }
+    if (pw && pw.length < 4) { err.textContent = 'Passord må ha minst 4 tegn'; return; }
+    try {
+      await T.rpcAuth('admin_create_coworker', { p_tag: tag, p_name: d.q('#nName').value.trim(), p_color: d.q('#nColor').value,
+        p_title: d.q('#nTitle').value, p_stores: stores, p_password: pw || null });
+      const role = isDev() ? d.q('#nRole').value : 'coworker';
+      if (role !== 'coworker') await T.rpcAuth('set_role', { p_target: tag, p_role: role });
+      d.close(); T.toast(`${tag} er lagt til`); await reload();
+    } catch (e) { err.textContent = errMsg(e); }
+  });
+}
+
+function editInvite(id){
+  const s = D.stores.find(x => x.id === id); if (!s) return;
+  const d = dialog(`
+    <div class="k">Butikk · ${esc(s.name)}</div>
+    <h2>Invitasjonskode</h2>
+    <p class="note" style="margin:0 0 12px">Nye ansatte som registrerer seg med koden, får tilgang til ${esc(s.name)}.</p>
+    <div class="f"><label for="iCode">Kode (min. 4 tegn)</label><input id="iCode" value="${esc(s.invite_code || '')}" autocomplete="off"></div>
+    <div class="err" id="iErr"></div>
+    <div class="foot"><button class="btn ghost" data-close>Avbryt</button><button class="btn" id="iGo">Lagre</button></div>`);
+  d.q('#iGo').onclick = () => busy(d.q('#iGo'), async () => {
+    try { await T.rpcAuth('set_invite_code', { p_store: id, p_new: d.q('#iCode').value.trim() }); d.close(); T.toast('Invitasjonskoden er oppdatert'); await reload(); }
+    catch (e) { d.q('#iErr').textContent = errMsg(e); }
+  });
+}
+
+function editStore(id){
+  const s = D.stores.find(x => x.id === id); if (!s) return;
+  const d = dialog(`
+    <div class="k">Butikk · ${esc(s.id)}</div>
+    <h2>Innstillinger</h2>
+    <div class="f"><label for="sName">Navn</label><input id="sName" value="${esc(s.name)}"></div>
+    <div class="f"><label for="sNr">Thansen-butikknummer</label><input id="sNr" value="${esc(s.thansen_store_id || '')}" placeholder="Brukes til automatisk plassering i Velodex"></div>
+    <div class="checks"><label><input type="checkbox" id="sAuto" ${s.auto_place ? 'checked' : ''}> Automatisk plassering av sykler på lager</label></div>
+    <div class="err" id="sErr"></div>
+    <div class="foot"><button class="btn ghost" data-close>Avbryt</button><button class="btn" id="sGo">Lagre</button></div>`);
+  d.q('#sGo').onclick = () => busy(d.q('#sGo'), async () => {
+    try {
+      await T.rpcAuth('admin_update_store', { p_store: id, p_name: d.q('#sName').value.trim(),
+        p_thansen_store_id: d.q('#sNr').value.trim(), p_auto_place: d.q('#sAuto').checked });
+      d.close(); T.toast('Butikken er oppdatert'); await reload();
+    } catch (e) { d.q('#sErr').textContent = errMsg(e); }
+  });
+}
+
+function newStore(){
+  const d = dialog(`
+    <div class="k">Ny butikk</div>
+    <h2>Opprett butikk</h2>
+    <div class="f"><label for="cName">Navn</label><input id="cName" placeholder="Sarpsborg"></div>
+    <p class="note">Thansen-sortimentet kopieres inn i Velodex (i arkivet). Legg til ansatte og sett invitasjonskode etterpå.</p>
+    <div class="err" id="cErr"></div>
+    <div class="foot"><button class="btn ghost" data-close>Avbryt</button><button class="btn" id="cGo">Opprett</button></div>`);
+  d.q('#cGo').onclick = () => busy(d.q('#cGo'), async () => {
+    const name = d.q('#cName').value.trim();
+    const slug = name.toLowerCase().replace(/æ/g,'ae').replace(/ø/g,'o').replace(/å/g,'a')
+                     .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0, 32);
+    try { await T.rpcAuth('create_store', { p_id: slug, p_name: name }); d.close(); T.toast('Butikk opprettet: ' + name); await reload(); }
+    catch (e) { d.q('#cErr').textContent = errMsg(e); }
+  });
+}
+
+async function reload(quiet){
+  try { D = await T.rpcAuth('admin_overview'); render(); }
+  catch (e) { if (!quiet) T.toast('Kunne ikke laste: ' + errMsg(e)); }
+}
+
+/* ---------- hendelser ---------- */
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
+$('q').oninput = renderPeople; $('fStore').onchange = renderPeople; $('fRole').onchange = renderPeople;
+$('people').onclick = e => { const r = e.target.closest('.row'); if (r) editPerson(r.dataset.tag); };
+$('stores').onclick = e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  if (b.dataset.act === 'people') { tab = 'people'; $('fStore').value = b.dataset.id; render(); }
+  else if (b.dataset.act === 'invite') editInvite(b.dataset.id);
+  else if (b.dataset.act === 'edit') editStore(b.dataset.id);
+};
+$('newPerson').onclick = newPerson;
+$('newStore').onclick = newStore;
+
+load();
+})();
+</script>
+</body>
+</html>
