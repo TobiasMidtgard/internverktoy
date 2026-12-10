@@ -9,9 +9,10 @@ insert into public.coworkers (tag,name,role,pass_hash) values
   ('ZZM1','Test sjef','manager',    extensions.crypt('pw-m1',  extensions.gen_salt('bf'))),
   ('ZZC1','Test ansatt','coworker', extensions.crypt('pw-c1',  extensions.gen_salt('bf'))),
   ('ZZC2','Test to','coworker',     null),
-  ('ZZB1','Test B','coworker',      null);
+  ('ZZB1','Test B','coworker',      null),
+  ('ZZM2','Sjef to','manager',      extensions.crypt('pw-m2',  extensions.gen_salt('bf')));
 insert into public.store_members (store_id, tag) values
-  ('zz-a','ZZM1'), ('zz-a','ZZC1'), ('zz-a','ZZC2'), ('zz-b','ZZC2'), ('zz-b','ZZB1');
+  ('zz-a','ZZM1'), ('zz-a','ZZC1'), ('zz-a','ZZC2'), ('zz-b','ZZC2'), ('zz-b','ZZB1'), ('zz-a','ZZM2');
 
 do $$
 declare r jsonb; n int;
@@ -105,6 +106,47 @@ begin
     perform public.set_role('ZZDV','pw-dev','ZZDV','manager');
     raise exception 'FAIL: siste dev ble degradert';
   exception when others then if sqlerrm like 'FAIL:%' then raise; end if; end;
+
+  -- 7) Hierarki: sjef setter stilling for medarbeidere, men ikke for andre sjefer/IT eller seg selv
+  update public.coworkers set role = 'coworker' where tag = 'ZZC1';
+  update public.coworkers set role = 'manager' where tag = 'ZZM2';
+  perform public.update_coworker('ZZM1','pw-m1','ZZC1',null,null,'BCT');
+  if (select title from public.coworkers where tag = 'ZZC1') <> 'BCT' then raise exception 'FAIL: sjef fikk ikke sette stilling'; end if;
+  begin
+    perform public.update_coworker('ZZM1','pw-m1','ZZC1',null,null,'Butikksjef');
+    raise exception 'FAIL: sjef ga tittelen Butikksjef';
+  exception when others then if sqlerrm like 'FAIL:%' then raise; end if; end;
+  begin
+    perform public.update_coworker('ZZM1','pw-m1','ZZM2','Kapret',null,null);
+    raise exception 'FAIL: sjef endret annen sjef';
+  exception when others then if sqlerrm like 'FAIL:%' then raise; end if; end;
+  begin
+    perform public.update_coworker('ZZM1','pw-m1','ZZM1',null,null,'BCT');
+    raise exception 'FAIL: sjef endret egen stilling';
+  exception when others then if sqlerrm like 'FAIL:%' then raise; end if; end;
+  perform public.update_coworker('ZZM1','pw-m1','ZZM1','Nytt navn',null,null);   -- eget navn er lov
+  begin
+    perform public.reset_password('ZZM1','pw-m1','ZZM2','overtatt');
+    raise exception 'FAIL: sjef nullstilte passordet til annen sjef';
+  exception when others then if sqlerrm like 'FAIL:%' then raise; end if; end;
+  begin
+    perform public.remove_store_member('ZZM1','pw-m1','zz-a','ZZM2');
+    raise exception 'FAIL: sjef fjernet annen sjef fra butikken';
+  exception when others then if sqlerrm like 'FAIL:%' then raise; end if; end;
+  begin
+    perform public.delete_coworker('ZZM1','pw-m1','zz-a','ZZM2');
+    raise exception 'FAIL: sjef slettet annen sjef';
+  exception when others then if sqlerrm like 'FAIL:%' then raise; end if; end;
+  begin
+    perform public.admin_create_coworker('ZZM1','pw-m1','ZZN2','X',null,'IT','["zz-a"]'::jsonb, null);
+    raise exception 'FAIL: sjef opprettet IT-tittel';
+  exception when others then if sqlerrm like 'FAIL:%' then raise; end if; end;
+  perform public.update_coworker('ZZDV','pw-dev','ZZM2',null,null,'Butikksjef');   -- IT kan
+
+  -- 8) Registrering: tittelen som sendes ignoreres
+  perform public.register_account('ZZR1','Ny selv','Butikksjef',null,'pw-r1','zz-inv-a');
+  if (select title || role from public.coworkers where tag = 'ZZR1') <> 'Butikkmedarbeidercoworker' then
+    raise exception 'FAIL: ny konto valgte egen stilling'; end if;
 
   raise notice 'OK: kontrollpanelets tilgang håndheves (admin_v1)';
 end $$;

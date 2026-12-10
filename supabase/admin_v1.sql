@@ -13,11 +13,17 @@
 --   admin_logout_everywhere  logg en ansatt ut på alle enheter
 --   admin_update_store       navn / Thansen-butikknr. / automatisk plassering (kun dev)
 --   set_role                 samme som før, men nekter å fjerne den siste dev-kontoen
+--   update_coworker, reset_password, register_account: hierarkiet under
+--
+-- Hierarki: nye kontoer velger ikke stilling selv (blir Butikkmedarbeider). IT utnevner
+-- butikksjefer (rolle + tittel). En butikksjef setter stilling (Deltid/Butikkmedarbeider/BCT)
+-- for medarbeiderne i egne butikker, men kan ikke endre andre butikksjefer eller IT,
+-- ikke sin egen stilling, og ikke gi tittelen Butikksjef eller IT.
 --
 -- Tilgang (samme modell som stores_v1, håndhevet her i databasen):
 --   * dev ser og forvalter alle ansatte og butikker.
 --   * butikksjef (manager) ser bare ansatte som deler minst én butikk med seg, og bare
---     butikkene sine. Kan ikke endre roller, ikke røre dev-kontoer, og kan bare slette en
+--     butikkene sine. Kan ikke endre roller, ikke røre andre butikksjefer/IT, og kan bare slette en
 --     konto helt når alle butikkene kontoen står i, også er butikksjefens.
 --
 -- Test: node --env-file=db/.env db/run.mjs db/test_admin.sql (rulles tilbake)
@@ -113,6 +119,9 @@ begin
   for v_store in select jsonb_array_elements_text(p_stores) loop
     perform public._require_store_manager(p_auth_tag, p_auth_pw, v_store);
   end loop;
+  if v_role <> 'dev' and public._reserved_title(p_title) then
+    raise exception 'Kun IT kan gi tittelen %', btrim(p_title);
+  end if;
   if nullif(p_password,'') is not null and length(p_password) < 4 then
     raise exception 'Passord må ha minst 4 tegn';
   end if;
@@ -139,7 +148,7 @@ create or replace function public.admin_delete_coworker(p_auth_tag text, p_auth_
 as $function$
 declare v_role text; v_tag text := upper(p_target); t_role text;
 begin
-  v_role := public._require_manager_of(p_auth_tag, p_auth_pw, p_target);
+  v_role := public._require_over(p_auth_tag, p_auth_pw, p_target);
   if v_tag = upper(p_auth_tag) then raise exception 'Du kan ikke slette din egen konto'; end if;
   select role into t_role from public.coworkers where tag = v_tag;
   if not found then raise exception 'Ukjent ansattkode'; end if;
@@ -167,10 +176,7 @@ create or replace function public.admin_logout_everywhere(p_auth_tag text, p_aut
 as $function$
 declare v_role text; n integer;
 begin
-  v_role := public._require_manager_of(p_auth_tag, p_auth_pw, p_target);
-  if v_role <> 'dev' and exists (select 1 from public.coworkers where tag = upper(p_target) and role = 'dev') then
-    raise exception 'Kun IT (dev) kan logge ut dev-kontoer';
-  end if;
+  v_role := public._require_over(p_auth_tag, p_auth_pw, p_target);
   delete from public.sessions where tag = upper(p_target);
   get diagnostics n = row_count;
   return n;
@@ -216,6 +222,145 @@ begin
   end if;
   update public.coworkers set role = p_role where tag = upper(p_target);
   if not found then raise exception 'Ukjent ansattkode'; end if;
+end $function$;
+
+-- ---------------------------------------------------------------------------
+-- Hierarki (Tobias, 10.12.2026): nye kontoer velger ikke stilling selv. IT (dev)
+-- utnevner butikksjefer; en butikksjef setter stilling for medarbeiderne i sine butikker,
+-- men kan ikke endre andre butikksjefer/IT eller gi noen tittelen Butikksjef/IT.
+-- ---------------------------------------------------------------------------
+
+-- Som _require_manager_of, men en butikksjef når bare medarbeidere (og seg selv).
+create or replace function public._require_over(p_auth_tag text, p_auth_pw text, p_target text)
+ returns text
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare v_role text;
+begin
+  v_role := public._require_manager_of(p_auth_tag, p_auth_pw, p_target);
+  if v_role <> 'dev' and upper(p_target) <> upper(p_auth_tag)
+     and exists (select 1 from public.coworkers where tag = upper(p_target) and role <> 'coworker') then
+    raise exception 'Kun IT kan endre butikksjefer og IT-kontoer';
+  end if;
+  return v_role;
+end $function$;
+revoke all on function public._require_over(text, text, text) from public, anon, authenticated;
+
+-- Titler bare IT kan gi
+create or replace function public._reserved_title(p_title text)
+ returns boolean language sql immutable as $$ select coalesce(btrim(p_title),'') in ('Butikksjef','IT') $$;
+
+create or replace function public.update_coworker(p_auth_tag text, p_auth_pw text, p_tag text, p_name text, p_color text, p_title text)
+ returns coworkers_public
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+declare r public.coworkers_public; v_role text; v_old text;
+begin
+  v_role := public._require_over(p_auth_tag, p_auth_pw, p_tag);
+  select title into v_old from public.coworkers where tag = upper(p_tag);
+  if not found then raise exception 'Coworker not found'; end if;
+  if v_role <> 'dev' and nullif(p_title,'') is not null and p_title is distinct from v_old then
+    if upper(p_tag) = upper(p_auth_tag) then raise exception 'Du kan ikke endre din egen stilling — spør IT'; end if;
+    if public._reserved_title(p_title) then raise exception 'Kun IT kan gi tittelen %', p_title; end if;
+  end if;
+  update public.coworkers set name=coalesce(nullif(trim(p_name),''),name),
+    color=coalesce(public._clean_color(nullif(p_color,''), null), color),
+    title=coalesce(nullif(p_title,''),title)
+  where tag=upper(p_tag);
+  select * into r from public.coworkers_public where tag=upper(p_tag); return r;
+end $function$;
+
+create or replace function public.reset_password(p_auth_tag text, p_auth_pw text, p_target text, p_new text)
+ returns void
+ language plpgsql
+ security definer
+ set search_path to 'public', 'extensions'
+as $function$
+begin
+  perform public._require_over(p_auth_tag, p_auth_pw, p_target);
+  if length(coalesce(p_new,'')) < 4 then raise exception 'Nytt passord må ha minst 4 tegn'; end if;
+  update public.coworkers set pass_hash = crypt(p_new, gen_salt('bf')) where tag = upper(p_target);
+  if not found then raise exception 'Ukjent ansattkode'; end if;
+  delete from public.sessions where tag = upper(p_target);   -- logg ut alle enheter
+end $function$;
+
+-- Registrering: stillingen settes ikke lenger av den som registrerer seg (p_title ignoreres,
+-- signaturen beholdes så eldre sider ikke feiler). Ny konto = Butikkmedarbeider; en konto
+-- som butikksjefen har lagt inn på forhånd beholder tittelen den fikk.
+create or replace function public.register_account(p_tag text, p_name text, p_title text, p_color text, p_password text, p_invite text)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to 'public', 'extensions'
+as $function$
+declare ex public.coworkers; v_store text;
+begin
+  select id into v_store from public.stores
+   where invite_code is not null and invite_code = btrim(coalesce(p_invite,''));
+  if v_store is null then
+    raise exception 'Feil invitasjonskode — spør butikksjefen';
+  end if;
+  if upper(p_tag) !~ '^[A-ZÆØÅ0-9]{4}$' then raise exception 'Koden må være 4 tegn (A-Å eller 0-9)'; end if;
+  if length(coalesce(p_password,'')) < 4 then raise exception 'Passord må ha minst 4 tegn'; end if;
+  select * into ex from public.coworkers where tag = upper(p_tag);
+  if found then
+    if ex.pass_hash is not null then raise exception 'Det finnes allerede en konto for denne koden'; end if;
+    if coalesce(ex.role,'coworker') <> 'coworker' then
+      raise exception 'Denne kontoen må aktiveres av IT (TMID)';
+    end if;
+    update public.coworkers set pass_hash = crypt(p_password, gen_salt('bf')),
+      name  = coalesce(nullif(trim(p_name),''), name),
+      color = coalesce(public._clean_color(nullif(p_color,''), null), color)
+    where tag = upper(p_tag);
+  else
+    insert into public.coworkers (tag,name,color,title,role,pass_hash)
+    values (upper(p_tag), coalesce(nullif(trim(p_name),''),'Ansatt'),
+            coalesce(public._clean_color(nullif(p_color,''), null), '#004595'),
+            'Butikkmedarbeider', 'coworker', crypt(p_password, gen_salt('bf')));
+  end if;
+  insert into public.store_members (store_id, tag, added_by)
+  values (v_store, upper(p_tag), 'invite') on conflict do nothing;
+  return public._issue_session(p_tag);
+end $function$;
+
+-- Butikksjef kan bare fjerne medarbeidere (og seg selv) fra butikken, ikke andre butikksjefer/IT.
+create or replace function public._guard_under(p_auth_tag text, p_role text, p_target text)
+ returns void language plpgsql security definer set search_path to 'public' as $function$
+begin
+  if p_role <> 'dev' and upper(p_target) <> upper(p_auth_tag)
+     and exists (select 1 from public.coworkers where tag = upper(p_target) and role <> 'coworker') then
+    raise exception 'Kun IT kan endre butikksjefer og IT-kontoer';
+  end if;
+end $function$;
+revoke all on function public._guard_under(text, text, text) from public, anon, authenticated;
+
+create or replace function public.remove_store_member(p_auth_tag text, p_auth_pw text, p_store text, p_tag text)
+ returns void
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+begin
+  perform public._guard_under(p_auth_tag, public._require_store_manager(p_auth_tag, p_auth_pw, p_store), p_tag);
+  delete from public.store_members where store_id = p_store and tag = upper(p_tag);
+end $function$;
+
+create or replace function public.delete_coworker(p_auth_tag text, p_auth_pw text, p_store text, p_tag text)
+ returns void
+ language plpgsql
+ security definer
+ set search_path to 'public'
+as $function$
+begin
+  perform public._guard_under(p_auth_tag, public._require_store_manager(p_auth_tag, p_auth_pw, p_store), p_tag);
+  delete from public.store_members where store_id = p_store and tag = upper(p_tag);
+  if not exists (select 1 from public.store_members where tag = upper(p_tag)) then
+    delete from public.coworkers where tag = upper(p_tag) and role <> 'dev';
+  end if;
 end $function$;
 
 revoke all on function public.admin_overview(text, text) from public;

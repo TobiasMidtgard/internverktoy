@@ -250,7 +250,6 @@ window.THelper = (function () {
           <div data-pane="reg" hidden>
             <div class="th-f"><label for="thr-name">Fullt navn</label><input id="thr-name" class="thr-name" placeholder="Ola Nordmann"></div>
             <div class="th-f"><label for="thr-tag">Ansattkode (4 bokstaver)</label><input id="thr-tag" class="thr-tag" maxlength="4" placeholder="OLAN" style="text-transform:uppercase"></div>
-            <div class="th-f"><label for="thr-title">Stillingstittel</label><select id="thr-title" class="thr-title">${TITLES.map(t=>`<option ${t==='Butikkmedarbeider'?'selected':''}>${t}</option>`).join('')}</select></div>
             <div class="th-f"><label for="thr-pw">Passord (min. 4 tegn)</label><input id="thr-pw" class="thr-pw" type="password" autocomplete="new-password" placeholder="••••"></div>
             <div class="th-f"><label for="thr-inv">Invitasjonskode (spør butikksjefen)</label><input id="thr-inv" class="thr-inv" autocomplete="off" placeholder="····"></div>
           </div>
@@ -295,7 +294,7 @@ window.THelper = (function () {
             res = await callLogin(tag, pw);
           } else {
             const tag = q('.thr-tag').value.trim().toUpperCase(), pw = q('.thr-pw').value;
-            const name = q('.thr-name').value.trim(), title = q('.thr-title').value, color = '#004595';
+            const name = q('.thr-name').value.trim(), title = null, color = '#004595';   // stillingen settes av butikksjefen (admin_v1)
             const invite = q('.thr-inv').value.trim();
             if (tag.length !== 4) throw new Error('Koden må være 4 bokstaver');
             if (pw.length < 4) throw new Error('Passord må ha minst 4 tegn');

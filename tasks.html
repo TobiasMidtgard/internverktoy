@@ -807,6 +807,9 @@ function openCoworkerModal(tag){
     tagInput.value=c.tag; tagInput.disabled=true;
     document.getElementById('coworker-color').value=c.color;
     document.getElementById('coworker-title').value=c.title||'Butikkmedarbeider';
+    // admin_v1: bare IT gir tittelen Butikksjef/IT, og butikksjefen endrer ikke egen stilling
+    document.querySelectorAll('#coworker-title option').forEach(o=>{ o.disabled=!isDev && ['Butikksjef','IT'].includes(o.value) && o.value!==c.title; });
+    document.getElementById('coworker-title').disabled = !isDev && (c.tag===T.getUser()?.tag || c.role!=='coworker');
     if(isDev){ roleWrap.classList.remove('hidden'); document.getElementById('coworker-role').value=c.role||'coworker'; }
     else roleWrap.classList.add('hidden');
     document.getElementById('coworker-pw-wrap').classList.remove('hidden');
@@ -816,6 +819,8 @@ function openCoworkerModal(tag){
     tagInput.disabled=false;
     document.getElementById('coworker-color').value='#004595';
     roleWrap.classList.add('hidden');
+    document.getElementById('coworker-title').disabled=false;
+    document.querySelectorAll('#coworker-title option').forEach(o=>{ o.disabled=!isDev && ['Butikksjef','IT'].includes(o.value); });
   }
   document.getElementById('coworker-modal').classList.remove('hidden');
 }

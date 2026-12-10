@@ -155,6 +155,7 @@
 const T = window.THelper, esc = T.esc;
 const ROLE_LABEL = { coworker: 'Medarbeider', manager: 'Butikksjef', dev: 'IT / Dev' };
 const TITLES = [...T.TITLES, 'IT'];
+const RESERVED = ['Butikksjef', 'IT'];   // bare IT kan gi disse (admin_v1)
 let D = null;                       // admin_overview-svaret
 let tab = 'people';
 
@@ -276,7 +277,7 @@ async function busy(btn, fn){
 }
 const titleOptions = cur => {
   const opts = TITLES.includes(cur) || !cur ? TITLES : [...TITLES, cur];
-  return opts.map(t => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('');
+  return opts.map(t => `<option ${t === cur ? 'selected' : ''} ${!isDev() && RESERVED.includes(t) && t !== cur ? 'disabled' : ''}>${esc(t)}</option>`).join('');
 };
 const roleOptions = cur => Object.entries(ROLE_LABEL).map(([v, l]) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${l}</option>`).join('');
 const storeChecks = sel => D.stores.map(s => `<label><input type="checkbox" value="${esc(s.id)}" ${sel.includes(s.id) ? 'checked' : ''}> ${esc(s.name)}</label>`).join('')
@@ -286,14 +287,18 @@ function editPerson(tag){
   const c = D.coworkers.find(x => x.tag === tag); if (!c) return;
   const me = T.getUser() || {};
   const canRole = isDev();
-  const lockedDev = c.role === 'dev' && !isDev();
+  const self = c.tag === me.tag;
+  // butikksjef forvalter bare medarbeiderne sine; andre butikksjefer og IT endres av IT
+  const lockedDev = !isDev() && c.role !== 'coworker' && !self;
+  const titleLocked = lockedDev || (self && !isDev());
   const d = dialog(`
     <div class="k">Ansatt · ${esc(c.tag)}</div>
     <h2>${esc(c.name)}</h2>
-    ${lockedDev ? '<p class="note">IT-kontoer kan bare endres av IT.</p>' : ''}
+    ${lockedDev ? '<p class="note">Butikksjefer og IT-kontoer kan bare endres av IT.</p>' : ''}
     <div class="grid2">
       <div class="f"><label for="eName">Navn</label><input id="eName" value="${esc(c.name)}"></div>
-      <div class="f"><label for="eTitle">Stillingstittel</label><select id="eTitle">${titleOptions(c.title)}</select></div>
+      <div class="f"><label for="eTitle">Stillingstittel</label><select id="eTitle" ${titleLocked ? 'disabled' : ''}>${titleOptions(c.title)}</select>
+        ${self && !isDev() ? '<span class="hint">Din egen stilling endres av IT</span>' : ''}</div>
       <div class="f"><label for="eColor">Farge</label><input id="eColor" type="color" value="${esc(c.color || '#004595')}"></div>
       <div class="f"><label for="eRole">Tilgangsnivå</label><select id="eRole" ${canRole ? '' : 'disabled'}>${roleOptions(c.role)}</select>
         ${canRole ? '' : '<span class="hint">Kun IT kan endre</span>'}</div>
@@ -307,13 +312,19 @@ function editPerson(tag){
     <div class="err" id="eErr"></div>
     <div class="foot">
       <span class="left">
-        <button class="btn danger sm" id="eDel" ${c.tag === me.tag || lockedDev ? 'disabled' : ''}>Slett konto</button>
+        <button class="btn danger sm" id="eDel" ${self || lockedDev ? 'disabled' : ''}>Slett konto</button>
         <button class="btn ghost sm" id="eOut" ${!c.sessions || lockedDev ? 'disabled' : ''}>Logg ut overalt</button>
       </span>
       <button class="btn ghost" data-close>Avbryt</button>
       <button class="btn" id="eSave" ${lockedDev ? 'disabled' : ''}>Lagre</button>
     </div>`);
   const err = d.q('#eErr');
+  // utnevner IT noen til butikksjef, følger tittelen med (kan overstyres før lagring)
+  d.q('#eRole').onchange = () => {
+    const r = d.q('#eRole').value, t = d.q('#eTitle');
+    if (r === 'manager' && !RESERVED.includes(t.value)) t.value = 'Butikksjef';
+    if (r === 'dev') t.value = 'IT';
+  };
   d.q('#eSave').onclick = () => busy(d.q('#eSave'), async () => {
     err.textContent = '';
     const name = d.q('#eName').value.trim(), title = d.q('#eTitle').value, color = d.q('#eColor').value;
@@ -322,7 +333,7 @@ function editPerson(tag){
     const add = want.filter(s => !c.stores.includes(s)), rem = c.stores.filter(s => !want.includes(s));
     if (!name) { err.textContent = 'Navn kan ikke være tomt'; return; }
     if (pw && pw.length < 4) { err.textContent = 'Passord må ha minst 4 tegn'; return; }
-    if (c.tag === me.tag && role !== c.role && !confirm('Du endrer din egen tilgang. Fortsette?')) return;
+    if (self && role !== c.role && !confirm('Du endrer din egen tilgang. Fortsette?')) return;
     try {
       // legg til butikker før fjerning, så en sjef ikke mister tilgangen til personen underveis
       for (const s of add) await T.rpcAuth('add_store_member', { p_store: s, p_tag: c.tag });
@@ -376,6 +387,10 @@ function newPerson(){
     <div class="err" id="nErr"></div>
     <div class="foot"><button class="btn ghost" data-close>Avbryt</button><button class="btn" id="nGo">Legg til</button></div>`);
   const err = d.q('#nErr');
+  if (isDev()) d.q('#nRole').onchange = () => {
+    const r = d.q('#nRole').value;
+    d.q('#nTitle').value = r === 'manager' ? 'Butikksjef' : r === 'dev' ? 'IT' : 'Butikkmedarbeider';
+  };
   d.q('#nGo').onclick = () => busy(d.q('#nGo'), async () => {
     err.textContent = '';
     const tag = d.q('#nTag').value.trim().toUpperCase(), pw = d.q('#nPw').value.trim();
