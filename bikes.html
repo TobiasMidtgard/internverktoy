@@ -51,6 +51,7 @@
     position:fixed;top:0;left:0;right:0;z-index:30;
     display:flex;align-items:center;gap:14px;
     padding:10px 16px;
+    padding:max(10px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));
     background:#11151b;
     border-bottom:1px solid var(--line);
   }
@@ -212,7 +213,9 @@
   #overlay{
     position:fixed;inset:0;z-index:125;display:none;
     background:rgba(8,10,13,.94);
-    flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;
+    flex-direction:column;align-items:center;justify-content:safe center;gap:24px;padding:24px;
+    padding:max(24px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
+    overflow-y:auto;overscroll-behavior:contain;
   }
   #overlay.show{display:flex;animation:fade .2s ease;}
   @keyframes fade{from{opacity:0}to{opacity:1}}
@@ -268,12 +271,21 @@
   .card.is-selected::after{content:"";position:absolute;bottom:5px;right:5px;width:11px;height:11px;
     border-bottom:1px solid var(--accent);border-right:1px solid var(--accent);z-index:3;pointer-events:none;}
 
+  /* Felles for de sentrerte modalene: overlayet tar safe-area-luft og kan rulle; kortet holder seg innenfor
+     den SYNLIGE høyden (dvh — 90vh på mobil inkluderte området bak adresselinja). margin:auto sentrerer uten
+     å skyve et for høyt kort opp over toppkanten. */
+  :root{--modal-max-h:calc(100vh - 36px);}
+  @supports (height:100dvh){ :root{--modal-max-h:calc(100dvh - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom));} }
+  #editor,#detailModal,#exportModal{overflow-y:auto;overscroll-behavior:contain;
+    padding:max(18px,env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(18px,env(safe-area-inset-left));}
+  @media (max-width:640px){ #editor,#detailModal,#exportModal{padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right));} }
+
   /* ---------- Redigerings- og kodemodal ---------- */
-  #editor{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:18px;
+  #editor{position:fixed;inset:0;z-index:120;display:none;padding:18px;
     background:rgba(6,9,13,.72);}
   #editor.show{display:flex;animation:fade .18s ease;}
   .editor-card{background:var(--panel);border:1px solid var(--line);
-    border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.55);width:min(460px,94vw);max-height:90vh;overflow:auto;
+    border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.55);width:min(460px,100%);margin:auto;max-height:var(--modal-max-h);overflow:auto;overscroll-behavior:contain;
     padding:22px;display:flex;flex-direction:column;gap:13px;}
   .editor-card h2{font-size:17px;font-weight:800;letter-spacing:.01em;margin-top:-6px;}
   .field{display:flex;flex-direction:column;gap:6px;}
@@ -310,7 +322,7 @@
   .add-item:hover{border-color:var(--accent-2);color:var(--accent-2);}
 
   /* ---------- Varsel (matcher shared.js v16-toast) ---------- */
-  #toast{position:fixed;bottom:64px;left:50%;transform:translateX(-50%) translateY(20px);
+  #toast{position:fixed;bottom:calc(64px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) translateY(20px);
     z-index:140;background:var(--panel);color:var(--ink);border:1px solid var(--line);
     padding:10px 16px 10px 13px;border-radius:10px;font-size:13.5px;font-weight:500;
     opacity:0;pointer-events:none;transition:opacity var(--dur),transform var(--dur) var(--ease);
@@ -333,7 +345,7 @@
   .parts-sheet{
     background:var(--panel);
     border:1px solid var(--line);border-radius:14px 14px 0 0;
-    width:100%;max-width:420px;max-height:80vh;
+    width:100%;max-width:420px;max-height:80vh;max-height:80dvh;
     display:flex;flex-direction:column;
     box-shadow:var(--shadow);overflow:hidden;
   }
@@ -352,7 +364,7 @@
     color:var(--ink);padding:11px 14px;font-family:var(--font-ui);font-size:16px;width:100%;
     transition:border-color var(--dur),box-shadow var(--dur);}
   .parts-search input:focus,.lib-search input:focus{outline:none;border-bottom-color:var(--accent-2);box-shadow:0 1px 0 0 var(--accent-2);}
-  .parts-list{flex:1;overflow-y:auto;padding:8px 0 4px;}
+  .parts-list{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:8px 0 4px;}
   .parts-item{display:grid;grid-template-columns:1fr auto;gap:4px 12px;
     padding:10px 16px;border-bottom:1px solid var(--line);cursor:default;transition:background var(--dur);}
   .parts-item:last-child{border-bottom:none;}
@@ -362,7 +374,7 @@
   .parts-inum{font:500 10px/1.5 var(--font-mono);color:var(--muted);grid-column:2;grid-row:1;text-align:right;letter-spacing:.04em;}
   .parts-iprice{font:600 11px/1.5 var(--font-mono);color:var(--accent-2);grid-column:2;grid-row:2;text-align:right;}
   .parts-empty{padding:24px 16px;text-align:center;color:var(--muted);font-size:13px;}
-  .parts-footer{padding:12px 16px;flex-shrink:0;border-top:1px solid var(--line);}
+  .parts-footer{padding:12px 16px;padding-bottom:max(12px,env(safe-area-inset-bottom));flex-shrink:0;border-top:1px solid var(--line);}
   .parts-footer a{color:var(--accent-2);font-size:13px;font-weight:600;
     padding:12px;border:1px solid var(--accent-2);border-radius:10px;text-decoration:none;min-height:44px;
     display:flex;align-items:center;justify-content:center;gap:6px;text-align:center;transition:background var(--dur);}
@@ -370,11 +382,11 @@
   .parts-noresult{padding:12px 16px;text-align:center;color:var(--muted);font-size:13px;}
   @media (max-width:640px){
     #partsPanel{align-items:flex-end;justify-content:stretch;}
-    .parts-sheet{max-width:100%;border-radius:14px 14px 0 0;max-height:85vh;}
+    .parts-sheet{max-width:100%;border-radius:14px 14px 0 0;max-height:85vh;max-height:calc(100dvh - 24px - env(safe-area-inset-top));}
   }
   @media (min-width:641px){
     #partsPanel{align-items:flex-end;justify-content:flex-end;}
-    .parts-sheet{border-radius:14px 0 0 14px;max-height:100vh;}
+    .parts-sheet{border-radius:14px 0 0 14px;max-height:100vh;max-height:100dvh;}
   }
 
   /* ---------- Bibliotekpanel (alle sykler / legg til / hopp) ---------- */
@@ -387,7 +399,7 @@
   .lib-sheet{
     background:var(--panel);
     border:1px solid var(--line);border-radius:14px 14px 0 0;
-    width:100%;max-width:420px;max-height:82vh;
+    width:100%;max-width:420px;max-height:82vh;max-height:82dvh;
     display:flex;flex-direction:column;box-shadow:var(--shadow);overflow:hidden;
   }
   .lib-header{padding:16px 16px 0;display:flex;align-items:flex-start;gap:10px;flex-shrink:0;}
@@ -402,7 +414,7 @@
     font:inherit;font-size:14px;font-weight:700;cursor:pointer;min-height:48px;transition:filter var(--dur);}
   .lib-create:hover{filter:brightness(1.07);}
   .lib-search{margin:12px 16px 0;flex-shrink:0;}
-  .lib-list{flex:1;overflow-y:auto;padding:8px 0 4px;margin-top:8px;}
+  .lib-list{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:8px 0 4px;padding-bottom:max(4px,env(safe-area-inset-bottom));margin-top:8px;}
   .lib-item{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line);}
   .lib-item:last-child{border-bottom:none;}
   /* hopp-rader: glir 2px og viser pilspiss ved hover */
@@ -429,11 +441,11 @@
   .lib-empty{padding:24px 16px;text-align:center;color:var(--muted);font-size:13px;}
   @media (max-width:640px){
     #libraryPanel{align-items:flex-end;justify-content:stretch;}
-    .lib-sheet{max-width:100%;border-radius:14px 14px 0 0;max-height:85vh;}
+    .lib-sheet{max-width:100%;border-radius:14px 14px 0 0;max-height:85vh;max-height:calc(100dvh - 24px - env(safe-area-inset-top));}
   }
   @media (min-width:641px){
     #libraryPanel{align-items:flex-end;justify-content:flex-end;}
-    .lib-sheet{border-radius:14px 0 0 14px;max-height:100vh;}
+    .lib-sheet{border-radius:14px 0 0 14px;max-height:100vh;max-height:100dvh;}
   }
   /* utstillingsstatus-velger i editoren */
   .status-toggle{display:flex;gap:0;border-radius:10px;overflow:hidden;border:1px solid var(--line);}
@@ -446,11 +458,11 @@
   .status-toggle button:first-child{border-right:1px solid var(--line);}
 
   /* ---------- Detaljmodal (spesifikasjonsark, to kolonner på desktop) ---------- */
-  #detailModal{position:fixed;inset:0;z-index:115;display:none;align-items:center;justify-content:center;padding:18px;
+  #detailModal{position:fixed;inset:0;z-index:115;display:none;padding:18px;
     background:rgba(6,9,13,.72);}
   #detailModal.show{display:flex;animation:fade .18s ease;}
   .detail-card{position:relative;background:var(--panel);border:1px solid var(--line);
-    border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.55);width:min(760px,94vw);max-height:90vh;overflow:auto;}
+    border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.55);width:min(760px,100%);margin:auto;max-height:var(--modal-max-h);overflow:auto;overscroll-behavior:contain;}
   .detail-close{position:absolute;top:10px;right:10px;z-index:2;background:var(--panel-2);border:1px solid var(--line);
     color:var(--ink);width:38px;height:38px;border-radius:9px;cursor:pointer;font-size:16px;
     display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;
@@ -478,7 +490,7 @@
   .detail-actions .btn{flex:1 1 130px;display:inline-flex;align-items:center;justify-content:center;gap:7px;text-align:center;min-height:44px;}
 
   /* ---------- Zoomkontroller (flytende, nederst til høyre) ---------- */
-  .zoom-ctl{position:fixed;right:16px;bottom:16px;z-index:25;display:flex;align-items:center;
+  .zoom-ctl{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(16px,env(safe-area-inset-bottom));z-index:25;display:flex;align-items:center;
     background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;}
   .zoom-ctl button{background:transparent;border:none;color:var(--ink);font:inherit;cursor:pointer;
     min-width:40px;height:40px;display:flex;align-items:center;justify-content:center;font-size:17px;
@@ -504,7 +516,7 @@
   #canvas.far .card:hover{transform:none;}
 
   /* ---------- Eksportdialog (stelnummeroversikt) ---------- */
-  #exportModal{position:fixed;inset:0;z-index:120;display:none;align-items:center;justify-content:center;padding:18px;
+  #exportModal{position:fixed;inset:0;z-index:120;display:none;padding:18px;
     background:rgba(6,9,13,.72);}
   #exportModal.show{display:flex;animation:fade .18s ease;}
   #exportModal.show .editor-card{animation:th-scale-in var(--dur-slow) var(--ease);}
@@ -513,7 +525,7 @@
   .export-stats{font:500 11px/1.5 var(--font-mono);color:var(--muted);}
   .export-stats b{color:var(--ink);font-weight:600;}
   .export-stats .warn{color:var(--accent);}
-  .export-preview{background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:280px;min-height:60px;}
+  .export-preview{background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:280px;max-height:min(280px,40vh);min-height:60px;}
   .export-preview table{width:100%;border-collapse:collapse;font:500 12px/1.4 var(--font-mono);}
   .export-preview th{position:sticky;top:0;background:var(--panel-2);text-align:left;padding:8px 12px;
     font:600 10px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line);}
@@ -523,7 +535,7 @@
   .export-preview .empty{padding:18px 12px;color:var(--muted);font-size:13px;text-align:center;}
 
   @media (max-width:640px){
-    .zoom-ctl{right:12px;bottom:12px;}
+    .zoom-ctl{right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));}
     .zoom-ctl #zoomPct{min-width:50px;}
     .hint{display:none;}
     #exportBtn{flex:1 1 auto;}
@@ -539,7 +551,7 @@
     .card{width:86vw;max-width:340px;}
     .hint{font-size:11px;bottom:12px;padding:7px 12px;width:auto;max-width:92vw;text-align:center;line-height:1.4;}
     .editor-card{padding:18px 16px;}
-    .detail-card{width:min(440px,94vw);}
+    .detail-card{width:min(440px,100%);}
     .detail-grid{grid-template-columns:1fr;}
     .fs-card{padding:24px 18px 18px;}
     .fs-frame{font-size:14px;letter-spacing:.12em;}
@@ -701,7 +713,7 @@
 
 <div id="toast" role="status"></div>
 
-<script src="shared.js?v=18"></script>
+<script src="shared.js?v=19"></script>
 <script src="bikes-export.js?v=1"></script>
 <script>
 /* ================= Supabase config (delt med resten av suiten via shared.js) ================= */
