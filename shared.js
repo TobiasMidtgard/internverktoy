@@ -197,17 +197,19 @@ window.THelper = (function () {
       .th-btn.ghost{background:transparent;border:1px solid var(--th-line);color:var(--th-text);}
       .th-btn.ghost:hover{filter:none;border-color:var(--th-brand-2);}
       :where(button,a,input,select,textarea,[role=button]):focus-visible{outline:2px solid var(--th-yellow);outline-offset:2px;}
-      /* Butikkvelger (stores_v1) — arver tekstfarge så den passer i alle sidehoder */
-      .th-store{display:inline-flex;align-items:center;gap:6px;min-width:0;}
-      .th-store select{appearance:none;-webkit-appearance:none;background:transparent;color:inherit;max-width:44vw;
+      /* Butikkvelger (stores_v1) — arver tekstfarge så den passer i alle sidehoder.
+         :where() gir null spesifisitet, så sidenes egne regler (f.eks. index.html som skjuler
+         den ene av to velgere på stor/liten skjerm) alltid vinner over disse standardene. */
+      :where(.th-store){display:inline-flex;align-items:center;gap:6px;min-width:0;}
+      :where(.th-store) select{appearance:none;-webkit-appearance:none;background:transparent;color:inherit;max-width:44vw;
         border:1px solid rgba(128,140,160,.45);border-radius:8px;min-height:36px;padding:6px 26px 6px 10px;
         font:600 12px/1.2 var(--th-font-ui);cursor:pointer;text-overflow:ellipsis;
         background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
         background-position:calc(100% - 13px) 50%,calc(100% - 9px) 50%;background-size:4px 4px;background-repeat:no-repeat;
         transition:border-color var(--th-dur);}
-      .th-store select:hover{border-color:var(--th-brand-2);}
-      .th-store select:disabled{cursor:default;opacity:.85;}
-      .th-store option{background:var(--th-panel);color:var(--th-text);}`;
+      :where(.th-store) select:hover{border-color:var(--th-brand-2);}
+      :where(.th-store) select:disabled{cursor:default;opacity:.85;}
+      :where(.th-store) option{background:var(--th-panel);color:var(--th-text);}`;
     document.head.appendChild(st);
   }
 

@@ -79,6 +79,10 @@ html.intro #preloader{display:block}
 .admin-chip:active{transform:scale(.97)}
 .admin-chip.on{border-color:var(--th-yellow);color:var(--th-text)}
 .admin-chip .lo{color:var(--th-muted);font-weight:500}
+.admin-chip[hidden]{display:none}
+a.admin-chip{text-decoration:none}
+.admin-chip{white-space:nowrap}
+@media(max-width:640px){#panelLink .pl-t{display:none}#panelLink{padding:9px 12px}.top-right{gap:8px}.admin-chip{padding:9px 12px}.admin-chip .lo{display:none}}
 
 /* ---------- hero ---------- */
 .hero{position:relative;min-height:100svh;background:var(--th-blue-deep);display:flex;flex-direction:column;overflow:hidden}
@@ -229,6 +233,7 @@ html.th-cursor input,html.th-cursor select,html.th-cursor textarea,html.th-curso
   <div class="top-right">
     <div class="clockbox"><b id="clock">--:--:<span id="clockS">--</span></b><span class="clock-sep"></span><span class="wk" id="week">UKE --</span></div>
     <div id="storeSel" class="store-sel"></div>
+    <a class="admin-chip" id="panelLink" href="admin.html" aria-label="Kontrollpanel" title="Kontrollpanel" hidden><span class="pl-t">Kontrollpanel</span></a>
     <button class="admin-chip" id="adminBtn">Logg inn</button>
   </div>
 </header>
@@ -416,7 +421,7 @@ html.th-cursor input,html.th-cursor select,html.th-cursor textarea,html.th-curso
 <div id="curDot" aria-hidden="true"></div>
 <div id="curRing" aria-hidden="true"></div>
 
-<script src="shared.js?v=17"></script>
+<script src="shared.js?v=18"></script>
 <script>
 (function(){
 'use strict';
@@ -429,7 +434,10 @@ function paint(){
   if (!T){ btn.hidden = true; return; }
   const u = T.getUser();
   btn.classList.toggle('on', !!u);
-  btn.innerHTML = u ? `${T.icon('unlock')} ${T.esc(u.tag)} · <span class="lo">Logg ut</span>` : T.icon('lock')+' Logg inn';
+  const pl = document.getElementById('panelLink');   // admin_v1: kun butikksjef/IT
+  pl.hidden = !T.canManage();
+  if (!pl.querySelector('svg')) pl.insertAdjacentHTML('afterbegin', T.icon('gear'));
+  btn.innerHTML = u ? `${T.icon('unlock')} ${T.esc(u.tag)}<span class="lo"> · Logg ut</span>` : T.icon('lock')+' Logg inn';
 }
 btn.addEventListener('click', async () => {
   if (!T) return;
