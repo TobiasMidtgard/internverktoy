@@ -261,7 +261,7 @@
   .remove-btn:hover{border-color:var(--danger);color:var(--danger);}
   @media (hover:none){ .edit-btn,.remove-btn{width:40px;height:40px} }
   /* valgt kort: gul ring via box-shadow (focusCard leser computed boxShadow) + registreringsmerker */
-  .card.is-selected{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent),var(--shadow);}
+  .card.is-selected{cursor:move;border-color:var(--accent);box-shadow:0 0 0 2px var(--accent),var(--shadow);}
   .card.is-selected:hover{box-shadow:0 0 0 2px var(--accent),0 10px 24px -8px rgba(0,0,0,.55);}
   .card.is-selected::before{content:"";position:absolute;top:5px;left:5px;width:11px;height:11px;
     border-top:1px solid var(--accent);border-left:1px solid var(--accent);z-index:3;pointer-events:none;}
@@ -1164,6 +1164,7 @@ function applyTransform(animate){
 }
 applyTransform();
 
+let pendingSelect=null, panMoved=false, downX=0, downY=0, selectTipShown=false;
 let panning=false, draggingCard=null, startX, startY, cardStartX, cardStartY, moved;
 let lastTapTime=0, lastTapId=null;
 
@@ -1186,7 +1187,8 @@ function onDown(e){
     }
     lastTapTime=now;lastTapId=card.dataset.uid;
 
-    if(isEditing()){
+    if(isEditing() && card.dataset.uid===selectedUid){
+      // kun et valgt (markert) kort kan flyttes — ellers panorerer man bare, og kort flyttes ikke ved et uhell
       draggingCard=card;
       card.classList.add('dragging');
       card.dataset.moved='0';moved=false;
@@ -1195,7 +1197,9 @@ function onDown(e){
       startX=p.x;startY=p.y;
       canvas.appendChild(card); // bring to front
     } else {
-      panning=true;startX=p.x;startY=p.y; // locked: dragging a card pans the canvas
+      // låst, eller kortet er ikke valgt: dra panorerer lerretet; et klikk uten bevegelse velger kortet
+      panning=true;startX=p.x;startY=p.y;
+      if(isEditing()){pendingSelect=card.dataset.uid;panMoved=false;downX=p.x;downY=p.y;}
     }
   } else if(card && onControl){
     return; // let barcode / edit / remove / parts button handle the tap
@@ -1216,6 +1220,7 @@ function onMove(e){
     draggingCard.style.top =snapVal(cardStartY+dy)+'px';
   } else if(panning){
     if(Math.abs(p.x-startX)+Math.abs(p.y-startY)>2)dismissHint();
+    if(Math.abs(p.x-downX)>4||Math.abs(p.y-downY)>4)panMoved=true;
     tx+=p.x-startX; ty+=p.y-startY;
     startX=p.x;startY=p.y;
     applyTransform();
@@ -1237,6 +1242,11 @@ function onUp(){
     const dc=draggingCard;
     setTimeout(()=>{if(dc)dc.dataset.moved='0';},50);
   }
+  if(pendingSelect&&!panMoved&&!pinching){
+    selectCard(pendingSelect);
+    if(!selectTipShown){selectTipShown=true;toast('Kortet er valgt: dra det for å flytte.',true);}
+  }
+  pendingSelect=null;
   draggingCard=null;panning=false;
   window.removeEventListener('pointermove',onMove);
   window.removeEventListener('pointerup',onUp);
@@ -1289,7 +1299,7 @@ stage.addEventListener('wheel',e=>{
 let pinchDist=0, pinching=false;
 stage.addEventListener('touchstart',e=>{
   if(e.touches.length>=2){
-    pinching=true;
+    pinching=true;pendingSelect=null;
     pinchDist=dist(e.touches);
     if(draggingCard){draggingCard.classList.remove('dragging');}
     draggingCard=null;panning=false;
