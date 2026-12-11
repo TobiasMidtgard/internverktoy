@@ -132,7 +132,12 @@ begin
   if n <> 2 then raise exception 'FAIL: import skulle gi én rad per testbutikk, ga %', n; end if;
   perform public.import_thansen_bike('{"source_id":"zz-999","name":"zz import v2","item_number":"1"}'::jsonb);
   select count(*) into n from public.bikes where source_id='zz-999';
-  if n <> (select count(*) from public.stores) then raise exception 'FAIL: re-import duplisert (% rader)', n; end if;
+  -- stores_v3: bare aktive butikker i produktets land får rader (inaktive butikker får ingen)
+  if n <> (select count(*) from public.stores st
+           where coalesce((to_jsonb(st)->>'active')::boolean, true)
+             and coalesce(to_jsonb(st)->>'country', 'NO') = 'NO') then
+    raise exception 'FAIL: re-import duplisert (% rader)', n;
+  end if;
 
   -- 9) Ingen gammel (butikkløs) signatur ligger igjen som bakdør
   select string_agg(p.oid::regprocedure::text, ', ') into s from pg_proc p

@@ -741,7 +741,7 @@
 
 <div id="toast" role="status"></div>
 
-<script src="shared.js?v=20"></script>
+<script src="shared.js?v=21"></script>
 <script src="bikes-export.js?v=1"></script>
 <script>
 /* ================= Supabase config (delt med resten av suiten via shared.js) ================= */
@@ -984,6 +984,17 @@ function bootFromCache(){
   }catch(e){}
 }
 
+/* Tomt lerret etter innlasting (ny butikk: hele katalogen ligger i arkivet til noen legger
+   syklene ut, eller til automatisk plassering fra butikkens lager er slått på). */
+function updateEmptyState(){
+  if(!_loadedOnce)return;
+  const any=bikes.some(b=>!offDisplay(b));
+  if(any){showLoadState(null);return;}
+  showLoadState('empty',
+    bikes.length?`Ingen sykler på utstillingen ennå. ${bikes.length} sykler ligger klare i «Sykler»: lås opp redigering og trykk «+ Legg til».`
+                :'Ingen sykler i denne butikken ennå. Katalogen fra Thansen kommer med neste natts import.');
+}
+
 /* Teller i toppfeltet: sykler på utstillingen uten stelnummer. Trykk går til neste. */
 const missingBtn=document.getElementById('missingBtn');
 let _missingIdx=-1;
@@ -1022,9 +1033,21 @@ function showLoadState(kind,msg){
   loadState.className='load-state '+kind;
   loadState.innerHTML=kind==='loading'
     ?`<span class="ls-spin" aria-hidden="true"></span><span>${esc(msg)}</span>`
-    :`<span>${esc(msg)}</span><button class="btn" type="button" data-retry>Prøv igjen</button>`;
+    :kind==='error'
+    ?`<span>${esc(msg)}</span><button class="btn" type="button" data-retry>Prøv igjen</button>`
+    :kind==='inactive'
+    ?`<span>${esc(msg)}</span>${T.isDev()?'<button class="btn primary" type="button" data-activate>Ta i bruk</button>':''}`
+    :`<span>${esc(msg)}</span><button class="btn" type="button" data-open-lib>Sykler</button>`;
   const r=loadState.querySelector('[data-retry]');
   if(r)r.onclick=()=>{_retryDelay=2000;loadFromServer();};
+  const a=loadState.querySelector('[data-activate]');
+  if(a)a.onclick=async()=>{
+    a.disabled=true;a.textContent='Tar i bruk…';
+    try{await T.rpcStore('activate_store');await T.loadStores();T.storeSelect(document.getElementById('storeSel'));loadFromServer();}
+    catch(err){a.disabled=false;a.textContent='Ta i bruk';toast('Kunne ikke ta i bruk butikken: '+((err&&err.message)||'ukjent feil'));}
+  };
+  const l=loadState.querySelector('[data-open-lib]');
+  if(l)l.onclick=()=>openLibrary();
 }
 async function fetchAllBikes(storeId){
   const ctl=new AbortController();
@@ -1051,6 +1074,11 @@ function loadFromServer(){
     showLoadState('error',T.getUser()?'Du er ikke lagt til i noen butikk ennå. Be butikksjefen legge deg til.':'Fant ingen butikker. Sjekk nettet.');
     return Promise.resolve();
   }
+  const cs=T.currentStore();
+  if(cs&&cs.active===false){
+    showLoadState('inactive',`${cs.name} er ikke tatt i bruk i Velodex ennå. Butikken tas i bruk når første ansatt legges til${T.isDev()?', eller nå':''}.`);
+    return Promise.resolve();
+  }
   const seq=++_loadSeq;
   if(!_loadedOnce&&!bikes.length)showLoadState('loading','Laster sykler…');
   _loadInFlight=(async()=>{
@@ -1058,8 +1086,8 @@ function loadFromServer(){
       const rows=await fetchAllBikes(storeId);
       if(seq!==_loadSeq||storeId!==T.storeId())return;   // utdatert svar
       _loadedOnce=true;_retryDelay=2000;
-      showLoadState(null);
       applyList(rows.map(fromRow));
+      updateEmptyState();
     }catch(err){
       if(seq!==_loadSeq)return;
       const why=(err&&err.name==='AbortError')?'Serveren svarte ikke':'Fikk ikke kontakt med serveren';
@@ -1229,7 +1257,7 @@ function libVisible(){
   return list.sort((a,b)=>a.name.localeCompare(b.name));
 }
 function refreshLibrary(){
-  updateMissingUI();
+  updateMissingUI();updateEmptyState();
   const editing=isEditing();
   libCreate.style.display = editing ? '' : 'none';
   const list=libVisible();

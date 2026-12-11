@@ -88,3 +88,18 @@ node --env-file=db/.env db/run.mjs db/test_admin.sql        # tilgangstest (rull
 
 Fra mobil: lim inn `db/editor/admin_v1.sql` i SQL-editoren (inkluderer også
 `supabase/data_tmid_it.sql`, som tar TMID ut av Fredrikstad og setter tittelen til IT).
+
+## Alle butikker i Norge og Sverige (stores_v3)
+
+`supabase/stores_v3.sql` legger inn alle 57 norske og 36 svenske Thansen-butikker, gjør
+butikkvelgeren søkbar per land og importerer per land. Nye butikker er «ikke i bruk» (ingen
+sykkelrader) til første ansatt legges til eller IT trykker «Ta i bruk» i Velodex. Sidene
+fungerer både før og etter migreringen.
+
+```bash
+node --env-file=db/.env db/backup.mjs
+node --env-file=db/.env db/run.mjs supabase/stores_v3.sql
+node --env-file=db/.env db/run.mjs db/test_stores_v3.sql    # rulles tilbake
+```
+
+Fra mobil: lim inn `db/editor/stores_v3.sql` i Supabase → SQL Editor.

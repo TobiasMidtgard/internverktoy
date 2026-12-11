@@ -153,7 +153,7 @@
   header.glass p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   @media (max-width:767px){
     header.glass p,header.glass .brand-tile{display:none;}
-    #store-select select{max-width:32vw;}
+    #store-select :is(select,.th-store-btn){max-width:32vw;}
   }
   /* Mobil på tvers: lite høyde — spar plass over tavla */
   @media (max-height:500px) and (max-width:1023px){
@@ -399,7 +399,7 @@
   <div><p class="text-xs font-bold">Fjern fra oppgave</p><p class="text-[10px] opacity-90">Slipp ansatt-kortet her.</p></div>
 </div>
 
-<script src="shared.js?v=20"></script>
+<script src="shared.js?v=21"></script>
 <script>
 const T = window.THelper;
 const BUILD = '2026-06-12-oppgaveregler';   // bumped on each deploy so a stale cache is easy to spot
