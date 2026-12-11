@@ -32,7 +32,7 @@
      skjemafelter (samme mønster som wiki.html sin .row input:focus). Den globale
      regelen i shared.js bruker :where(...):focus-visible nettopp for å ha null
      spesifisitet og tape mot denne typen sidespesifikk erstatning. */
-  body{background:var(--bg);color:var(--text);font:400 15.5px/1.55 var(--font-ui);min-height:100vh;
+  body{background:var(--bg);color:var(--text);font:400 15.5px/1.55 var(--font-ui);min-height:100vh;min-height:100dvh;
     padding-bottom:calc(var(--tb-h, 96px) + 16px);}
   .topbar{height:4px;background:var(--primary-700);position:sticky;top:0;z-index:11;}
   header{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--line);
@@ -163,7 +163,7 @@
 
   /* ---------- fast summeringslinje ---------- */
   .totalbar{position:fixed;left:0;right:0;bottom:0;z-index:12;background:var(--panel);border-top:1px solid var(--line);
-    padding:10px 16px calc(10px + env(safe-area-inset-bottom));}
+    padding:10px max(16px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));}
   .tb-inner{position:relative;max-width:900px;margin:0 auto;display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:2px 6px;}
   .tb-inner::before,.tb-inner::after{content:"";position:absolute;width:10px;height:10px;pointer-events:none;}
   .tb-inner::before{top:-2px;left:-2px;border-top:1px solid var(--blue-line);border-left:1px solid var(--blue-line);}
@@ -202,10 +202,14 @@
   .ro-note .why{flex-basis:100%;order:9;}
 
   /* ---------- valørark ---------- */
-  .modal{position:fixed;inset:0;background:rgba(6,9,13,.72);display:none;align-items:center;justify-content:center;z-index:50;padding:14px;}
+  /* Overlayet ruller og tar safe-area-luft; arket holdes innenfor SYNLIG høyde (dvh, ikke vh — på mobil
+     inkluderer vh området bak adresselinja). margin:auto i stedet for align-items:center, så et for høyt
+     ark aldri havner over toppkanten der det ikke kan nås. */
+  .modal{position:fixed;inset:0;background:rgba(6,9,13,.72);display:none;z-index:50;overflow-y:auto;overscroll-behavior:contain;
+    padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));}
   .modal.open{display:flex;}
-  .sheet{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);width:100%;max-width:640px;
-    max-height:88vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.55);}
+  .sheet{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);width:100%;max-width:640px;margin:auto;
+    max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;box-shadow:0 20px 60px rgba(0,0,0,.55);}
   .sheet .hd{display:flex;align-items:center;gap:10px;padding:16px 20px 14px;border-bottom:1px solid var(--line);
     position:sticky;top:0;background:var(--panel);z-index:2;}
   .hd-k{font:600 11px/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
@@ -373,7 +377,7 @@
 <!-- ?v= som resten av suiten: GitHub Pages cacher i ti minutter, og en ny
      kasse.html som kaller en funksjon en bufret, eldre kasse-domain.js ikke har
      ville knekke siden i det vinduet. Øk tallet når fila endres. -->
-<script src="shared.js?v=18"></script>
+<script src="shared.js?v=19"></script>
 <script src="kasse-domain.js?v=2"></script>
 <script src="kasse-store.js?v=2"></script>
 <script>

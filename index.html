@@ -62,11 +62,12 @@ html.intro #preloader{display:block}
 .pre-pct{font:600 13px var(--th-font-mono);color:var(--th-yellow);letter-spacing:.08em;min-width:5ch;text-align:right}
 
 /* ---------- toppstripe ---------- */
-.hub-top{position:absolute;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px clamp(16px,4vw,44px)}
+.hub-top{position:absolute;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:18px clamp(16px,4vw,44px);padding-top:max(18px,env(safe-area-inset-top));padding-left:max(clamp(16px,4vw,44px),env(safe-area-inset-left));padding-right:max(clamp(16px,4vw,44px),env(safe-area-inset-right))}
+.wordmark{white-space:nowrap}
 .wordmark{font:800 15px/1 var(--th-font-ui);letter-spacing:.1em;text-decoration:none;color:var(--th-text)}
 .wordmark .dot{color:var(--th-yellow)}
 .wordmark .k{color:var(--th-muted)}
-.top-right{display:flex;align-items:center;gap:16px}
+.top-right{display:flex;align-items:center;gap:16px;min-width:0}
 .clockbox{display:flex;align-items:center;gap:10px;font:500 12px var(--th-font-mono);color:var(--th-muted);letter-spacing:.06em;white-space:nowrap}
 .clockbox b{color:var(--th-text);font-weight:600}
 #clockS{display:inline-block;min-width:2ch}
@@ -82,6 +83,10 @@ html.intro #preloader{display:block}
 .admin-chip[hidden]{display:none}
 a.admin-chip{text-decoration:none}
 .admin-chip{white-space:nowrap}
+/* Nettbrett/smal PC: klokke, butikkvelger, Kontrollpanel og innlogging fikk ikke plass på én linje
+   ved siden av ordmerket og skjøv toppstripa ut av skjermen til høyre (768px: 950px bred). */
+@media(max-width:1023px){.clockbox{display:none}}
+@media(max-width:900px){#panelLink .pl-t{display:none}#panelLink{padding:9px 12px}.admin-chip .lo{display:none}.top-right{gap:10px}}
 @media(max-width:640px){#panelLink .pl-t{display:none}#panelLink{padding:9px 12px}.top-right{gap:8px}.admin-chip{padding:9px 12px}.admin-chip .lo{display:none}}
 
 /* ---------- hero ---------- */
@@ -197,7 +202,7 @@ html.th-cursor input,html.th-cursor select,html.th-cursor textarea,html.th-curso
   .store-sel-hero{display:inline-flex;margin:0 0 12px}
   .store-sel-hero select{max-width:70vw}
   .wordmark{font-size:12.5px;letter-spacing:.07em}
-  .hub-top{padding:14px 16px}
+  .hub-top{padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 14px max(16px,env(safe-area-inset-left))}
   .hero-inner{padding-top:96px}
   #bikeFallback{width:88vw;opacity:.25;top:10vh}
 }
@@ -421,7 +426,7 @@ html.th-cursor input,html.th-cursor select,html.th-cursor textarea,html.th-curso
 <div id="curDot" aria-hidden="true"></div>
 <div id="curRing" aria-hidden="true"></div>
 
-<script src="shared.js?v=18"></script>
+<script src="shared.js?v=19"></script>
 <script>
 (function(){
 'use strict';

@@ -172,12 +172,20 @@ window.THelper = (function () {
       @media (prefers-reduced-motion: reduce){
         *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important;}
       }
-      .th-toast-wrap{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:99999;align-items:center;pointer-events:none;}
+      .th-toast-wrap{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;z-index:99999;align-items:center;pointer-events:none;}
       .th-toast{background:var(--th-panel);color:var(--th-text);border:1px solid var(--th-line);border-radius:var(--th-radius);padding:10px 14px;font:500 14px/1.3 var(--th-font-ui);box-shadow:var(--th-shadow);display:flex;align-items:center;gap:10px;pointer-events:auto;max-width:90vw;animation:th-slide-up var(--th-dur-slow) var(--th-ease);transition:opacity var(--th-dur),transform var(--th-dur);}
       .th-toast.th-out{opacity:0;transform:translateY(8px);}
       .th-toast::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--th-brand-2);flex:none;}
-      .th-ov{position:fixed;inset:0;background:rgba(6,9,13,.72);display:flex;align-items:center;justify-content:center;z-index:100000;padding:16px;animation:th-fade-in var(--th-dur) var(--th-ease);}
-      .th-dialog{background:var(--th-panel);border:1px solid var(--th-line);border-radius:var(--th-radius-lg);padding:20px;width:100%;max-width:380px;box-shadow:0 20px 60px rgba(0,0,0,.55);color:var(--th-text);font:400 15px/1.5 var(--th-font-ui);animation:th-scale-in var(--th-dur-slow) var(--th-ease);position:relative;}
+      /* Modaler: overlayet ruller selv om dialogen likevel skulle bli for høy, og dialogen er låst
+         til den SYNLIGE høyden (dvh — vh på mobil inkluderer området bak adresselinja, så en
+         90vh-modal stakk ut over toppen og under bunnen). margin:auto i stedet for
+         align-items:center, så for høyt innhold aldri havner over toppkanten der det ikke kan nås. */
+      .th-ov{position:fixed;inset:0;background:rgba(6,9,13,.72);display:flex;z-index:100000;overflow-y:auto;overscroll-behavior:contain;
+        padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+        animation:th-fade-in var(--th-dur) var(--th-ease);}
+      .th-dialog{margin:auto;background:var(--th-panel);border:1px solid var(--th-line);border-radius:var(--th-radius-lg);padding:20px;width:100%;max-width:380px;
+        max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;
+        box-shadow:0 20px 60px rgba(0,0,0,.55);color:var(--th-text);font:400 15px/1.5 var(--th-font-ui);animation:th-scale-in var(--th-dur-slow) var(--th-ease);position:relative;}
       .th-dialog::before{content:"";position:absolute;top:10px;left:10px;width:14px;height:14px;border-top:1px solid var(--th-blue-line);border-left:1px solid var(--th-blue-line);pointer-events:none;}
       .th-dialog::after{content:"";position:absolute;bottom:10px;right:10px;width:14px;height:14px;border-bottom:1px solid var(--th-blue-line);border-right:1px solid var(--th-blue-line);pointer-events:none;}
       .th-dialog-head{font:600 11px/1 var(--th-font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--th-muted);display:flex;align-items:center;gap:8px;margin:2px 2px 14px;}
@@ -187,7 +195,7 @@ window.THelper = (function () {
       .th-tabs button.on{background:var(--th-blue-btn);color:#fff;}
       .th-f{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;}
       .th-f label{color:var(--th-muted);font:600 10.5px/1 var(--th-font-mono);letter-spacing:.1em;text-transform:uppercase;}
-      .th-f input,.th-f select{background:var(--th-bg);color:var(--th-text);border:1px solid var(--th-line);border-radius:var(--th-radius);padding:10px 12px;font:400 15px var(--th-font-ui);transition:border-color var(--th-dur),box-shadow var(--th-dur);}
+      .th-f input,.th-f select{background:var(--th-bg);color:var(--th-text);border:1px solid var(--th-line);border-radius:var(--th-radius);padding:10px 12px;font:400 16px var(--th-font-ui);transition:border-color var(--th-dur),box-shadow var(--th-dur);}
       .th-f input:focus,.th-f select:focus{outline:none;border-color:var(--th-brand-2);box-shadow:0 0 0 3px rgba(38,132,230,.18);}
       .th-err{color:#ff9b9b;font-size:13px;min-height:16px;margin:2px 0 8px;}
       .th-row{display:flex;gap:10px;justify-content:flex-end;}
@@ -196,6 +204,10 @@ window.THelper = (function () {
       .th-btn:active{transform:scale(.97);}
       .th-btn.ghost{background:transparent;border:1px solid var(--th-line);color:var(--th-text);}
       .th-btn.ghost:hover{filter:none;border-color:var(--th-brand-2);}
+      /* iOS zoomer inn på felt under 16px når de får fokus (og zoomer ikke ut igjen) — DESIGN.md: aldri under 16px */
+      @media (pointer:coarse){
+        input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=button]):not([type=submit]),select,textarea{font-size:16px!important;}
+      }
       :where(button,a,input,select,textarea,[role=button]):focus-visible{outline:2px solid var(--th-yellow);outline-offset:2px;}
       /* Butikkvelger (stores_v1) — arver tekstfarge så den passer i alle sidehoder.
          :where() gir null spesifisitet, så sidenes egne regler (f.eks. index.html som skjuler

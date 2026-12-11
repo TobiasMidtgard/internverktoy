@@ -140,6 +140,43 @@
   html.dark .text-thansen-500:not(.dark\:text-thansen-yellow){color:#5b9bd5;}
   html.dark .hover\:text-thansen-500:hover{color:#5b9bd5;}
   #task-desc{font-family:var(--th-font-mono);}
+
+  /* ---------- Responsivt (alle skjermstørrelser) ----------
+     h-screen/90vh = 100vh, som på mobil er høyden UTEN adresselinja: bunnen av appen og modalene
+     havnet bak nettleserens verktøylinjer. dvh er den synlige høyden; vh står igjen som fallback. */
+  #app{height:100vh;height:100dvh;}
+  #workspace-sidebar{padding-bottom:env(safe-area-inset-bottom);}
+  header.glass{padding-top:max(.75rem,env(safe-area-inset-top));padding-left:max(1rem,env(safe-area-inset-left));padding-right:max(1rem,env(safe-area-inset-right));gap:12px;}
+  header.glass>div:first-child{flex:1 1 auto;min-width:0;}
+  header.glass>div:last-child{flex:none;}
+  header.glass h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  header.glass p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  @media (max-width:767px){
+    header.glass p,header.glass .brand-tile{display:none;}
+    #store-select select{max-width:32vw;}
+  }
+  /* Mobil på tvers: lite høyde — spar plass over tavla */
+  @media (max-height:500px) and (max-width:1023px){
+    #app main>div:first-child>div:first-child p,#mobile-snap-notif{display:none!important;}
+    #app main>div:first-child{padding-top:.5rem;padding-bottom:.5rem;gap:.5rem;}
+  }
+  @media (max-width:380px){ header.glass .tb-idx{display:none;} }
+  /* Modaler: overlayet kan rulle, kortet holder seg innenfor synlig høyde og ruller selv.
+     margin:auto (ikke bare items-center) så et for høyt kort aldri skyves opp over toppkanten. */
+  #task-modal,#task-detail-modal,#coworker-modal,#assignee-picker,#status-menu,#status-modal{
+    overflow-y:auto;overscroll-behavior:contain;
+    padding:max(1rem,env(safe-area-inset-top)) max(1rem,env(safe-area-inset-right)) max(1rem,env(safe-area-inset-bottom)) max(1rem,env(safe-area-inset-left));}
+  #task-modal>div,#task-detail-modal>div,#coworker-modal>div,#assignee-picker>div,#status-menu>div,#status-modal>div{
+    margin:auto;max-height:calc(100vh - 2rem);max-height:calc(100dvh - 2rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));}
+  #coworker-modal>div,#status-modal>div{overflow-y:auto;overscroll-behavior:contain;}
+  /* Lave skjermer (mobil på tvers): mindre luft i modalhoder/-bunner så innholdet får plass */
+  @media (max-height:500px){
+    #task-modal>div>div:first-child,#task-detail-modal>div>div:first-child,#task-modal form,#task-detail-modal>div>div:nth-child(2),#task-detail-modal>div>div:last-child{padding:.75rem 1rem;}
+  }
+  /* Tavla på nettbrett/liten PC: kolonnene krympet til ~200px ved siden av sidepanelet.
+     Hold dem lesbare og la arbeidsflaten rulle sidelengs i stedet. */
+  @media (min-width:1024px){ #view-kanban>.kb-col{min-width:270px;} }
+  .tk-toast{max-width:calc(100vw - 32px);}
 </style>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-300">
@@ -362,7 +399,7 @@
   <div><p class="text-xs font-bold">Fjern fra oppgave</p><p class="text-[10px] opacity-90">Slipp ansatt-kortet her.</p></div>
 </div>
 
-<script src="shared.js?v=18"></script>
+<script src="shared.js?v=19"></script>
 <script>
 const T = window.THelper;
 const BUILD = '2026-06-12-oppgaveregler';   // bumped on each deploy so a stale cache is easy to spot
