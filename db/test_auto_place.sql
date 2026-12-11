@@ -23,7 +23,8 @@ begin
   -- 2) Neste sykkel på lager får neste ledige rute, ikke oppå den første
   perform public.import_thansen_bike('{"source_id":"zz-a2","name":"A2","item_number":"2","stock_stores":["T900"]}'::jsonb);
   select * into b from public.bikes where store_id='zz-auto' and source_id='zz-a2';
-  if (b.x, b.y) <> (480::double precision, 140::double precision) then raise exception 'FAIL: A2 skulle i rute 2, fikk %,%', b.x, b.y; end if;
+  -- stores_v4: rutene er 360 × 720 (kortene er 300 × 648)
+  if (b.x, b.y) <> (500::double precision, 140::double precision) then raise exception 'FAIL: A2 skulle i rute 2, fikk %,%', b.x, b.y; end if;
 
   -- 3) Ikke på lager i T900 → blir i arkivet
   perform public.import_thansen_bike('{"source_id":"zz-a3","name":"A3","item_number":"3","stock_stores":["T901"]}'::jsonb);
