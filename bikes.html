@@ -528,6 +528,7 @@
   #missingBtn:hover{border-color:var(--danger);color:#fff;}
   .detail-nofr{margin:6px 0 0;padding:8px 10px;border:1px solid var(--danger);border-radius:8px;
     background:rgba(227,6,19,.12);color:var(--danger-ink);font:600 12px/1.4 var(--font-ui);}
+  .detail-nofr [data-d-scan]{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;margin-top:8px;min-height:44px;}
 
   /* ---------- Innlastingsstatus ---------- */
   .load-state{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;
@@ -667,10 +668,8 @@
       <div class="field color-field"><label>Farge</label><input id="f-color" type="color" value="#004595"></div>
       <div class="field"><label>Fargenavn</label><input id="f-colorName" placeholder="f.eks. Rav"></div>
     </div>
-    <div class="frow">
-      <div class="field"><label>Rammenummer</label><input id="f-frame" placeholder="FRX..."></div>
-      <div class="field"><label>Varenummer</label><input id="f-itemNumber" placeholder="f.eks. 112642217"></div>
-    </div>
+    <div class="field"><label for="f-frame">Rammenummer (stelnummer)</label><input id="f-frame" placeholder="f.eks. WTU381000G" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+    <div class="field"><label for="f-itemNumber">Varenummer</label><input id="f-itemNumber" placeholder="f.eks. 112642217"></div>
     <div class="field"><label>Beskrivelse</label><textarea id="f-desc" placeholder="Kort beskrivelse som vises på kortet"></textarea></div>
     <div class="field">
       <label>Tilleggsutstyr</label>
@@ -743,6 +742,7 @@
 
 <script src="shared.js?v=21"></script>
 <script src="bikes-export.js?v=1"></script>
+<script src="frame-scan.js?v=1"></script>
 <script>
 /* ================= Supabase config (delt med resten av suiten via shared.js) ================= */
 const sb = window.THelper.sb;
@@ -1212,7 +1212,10 @@ async function addToDisplay(uid){
    originalen får automatiske pris-/lageroppdateringer fra importen. */
 async function cloneBike(uid){
   const src=bikes.find(x=>x.uid===uid); if(!src) return;
-  const frame=prompt('Rammenummer for den nye sykkelen (kan stå tomt):','');
+  const frame=window.FrameScan
+    ? await FrameScan.open({title:'Rammenummer for den nye sykkelen',sub:'Skann eller skriv inn stelnummeret på den nye sykkelen. Kan stå tomt.',
+        allowEmpty:true,autoStart:false,frames:bikes,itemNumber:src.itemNumber})
+    : prompt('Rammenummer for den nye sykkelen (kan stå tomt):','');
   if(frame===null) return;
   try{
     const nb=await rpcClone(uid, frame.trim());
@@ -1610,7 +1613,7 @@ function openDetail(b){
           ${b.image_url?`<img class="detail-img" src="${esc(b.image_url)}" alt="" draggable="false" onerror="this.remove()">`:''}
           <div class="price-row"><span class="price-k">Pris</span><span class="price-lead"></span><span class="detail-price">${nok(b.price)}</span></div>
           ${(flags||avail)?`<div class="badges">${flags}${avail}</div>`:''}
-          ${missingFrame(b)?`<div class="detail-nofr">Mangler stelnummer. ${isEditing()?'Trykk blyanten på kortet og fyll inn rammenummeret.':'Lås opp redigering for å legge det inn.'}</div>`:''}
+          ${missingFrame(b)?`<div class="detail-nofr">Mangler stelnummer. ${isEditing()?(window.FrameScan?`<button class="btn primary" data-d-scan>${FrameScan.icon} Skann stelnummer</button>`:'Trykk blyanten på kortet og fyll inn rammenummeret.'):'Lås opp redigering for å legge det inn.'}</div>`:''}
           ${(b.frame||b.itemNumber)?`<div class="barcode-box" data-d-bc><svg class="d-bc-svg"></svg><div class="barcode-label">${b.frame?'RAMME':'VARENR'} · ${esc(b.frame||b.itemNumber)}</div>${b.frame&&b.itemNumber&&b.itemNumber!==b.frame?`<div class="barcode-label">VARENR · ${esc(b.itemNumber)}</div>`:''}</div><div class="tap-note">Trykk strekkoden for fullskjerm</div>`:''}
         </div>
         <div class="detail-col">
@@ -1636,9 +1639,23 @@ function openDetail(b){
   const pp=detailModal.querySelector('[data-d-parts]');   if(pp) pp.onclick=()=>{closeDetail();openPartsPanel(cur());};
   const ed=detailModal.querySelector('[data-d-edit]');    if(ed) ed.onclick=()=>{closeDetail();openEditor(cur());};
   const cl=detailModal.querySelector('[data-d-clone]');   if(cl) cl.onclick=()=>cloneBike(b.uid);
+  const sc=detailModal.querySelector('[data-d-scan]');    if(sc) sc.onclick=()=>scanFrameFor(b.uid);
   detailModal.classList.add('show');
 }
 function closeDetail(){detailModal.classList.remove('show');}
+/* Skann stelnummer rett fra detaljvisningen og lagre bare rammenummeret. */
+async function scanFrameFor(uid){
+  const b=bikes.find(x=>x.uid===uid); if(!b) return;
+  const frame=await FrameScan.open({frames:bikes,selfUid:uid,itemNumber:b.itemNumber,sub:b.name});
+  if(!frame) return;
+  try{
+    const updated=await rpcUpdate(uid,{frame});
+    if(updated)localUpsert(updated);
+    toast('Stelnummer lagret: '+frame,true);
+    const nb=bikes.find(x=>x.uid===uid);
+    if(nb&&detailModal.classList.contains('show'))openDetail(nb);
+  }catch(err){handleWriteError(err,'Lagring av stelnummer');}
+}
 document.getElementById('detailClose').onclick=closeDetail;
 let dmDX=0,dmDY=0,dmDown=false;
 detailModal.addEventListener('pointerdown',e=>{dmDX=e.clientX;dmDY=e.clientY;dmDown=(e.target===detailModal);});
@@ -1782,6 +1799,10 @@ const F={
   desc:document.getElementById('f-desc'),
   err:document.getElementById('f-err')
 };
+/* Kameraknapp + formatsjekk på rammenummerfeltet (frame-scan.js) */
+const frameField=window.FrameScan?FrameScan.attach(F.frame,()=>({frames:bikes,selfUid:editingUid,itemNumber:F.itemNumber.value.trim()})):null;
+let frameWarnArmed=false;
+F.frame.addEventListener('input',()=>{frameWarnArmed=false;});
 const itemsBox=document.getElementById('f-items');
 function addItemRow(name,price){
   const row=document.createElement('div');
@@ -1829,6 +1850,8 @@ function openEditor(b){
   itemsBox.innerHTML='';
   if(b&&Array.isArray(b.items))b.items.forEach(it=>addItemRow(it.name,it.price));
   F.err.textContent='';
+  frameWarnArmed=false;
+  if(frameField)frameField.refresh();
   resetDelete();
   editor.classList.add('show');
 }
@@ -1853,9 +1876,14 @@ const saveBtn=document.getElementById('f-save');
 saveBtn.onclick=async ()=>{
   if(!isEditing()){F.err.textContent='Redigering er låst.';return;}
   const name=F.name.value.trim();
-  const frame=F.frame.value.trim();
+  const frame=F.frame.value.trim().toUpperCase();
   const itemNumber=F.itemNumber.value.trim();
   if(!name){F.err.textContent='Skriv inn et navn.';return;}
+  if(frameField){
+    const fc=frameField.check();
+    if(fc.level==='error'){F.err.textContent='Rammenummer: '+fc.msgs.join(' ');return;}
+    if(fc.level==='warn'&&!frameWarnArmed){frameWarnArmed=true;F.err.textContent='Sjekk rammenummeret: '+fc.msgs[0]+' Trykk Lagre igjen for å lagre likevel.';return;}
+  }
   if(!frame&&!itemNumber){F.err.textContent='Ramme- eller varenummer kreves: det genererer strekkoden.';return;}
   const data={
     name,
