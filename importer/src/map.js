@@ -30,9 +30,9 @@ export function formatTitle(brand, type, model){
   return [brand, type, model].filter(Boolean).join(' ');
 }
 
-export function mapHitToBike(hit, { x = 0, y = 0 } = {}){
+export function mapHitToBike(hit, { x = 0, y = 0, base = BASE, country = null } = {}){
   const url   = hit.url || '';
-  const abs   = url.startsWith('http') ? url : BASE + url;
+  const abs   = url.startsWith('http') ? url : base + url;
   const specs = parseSheets(hit.sheets);
   const brand = hit.brand?.title || '';
   const bike = {
@@ -44,7 +44,7 @@ export function mapHitToBike(hit, { x = 0, y = 0 } = {}){
     availability:      hit.in_stock ? 'InStock' : 'OutOfStock',
     image_url:         hit.image || null,
     source_url:        abs,
-    outlet:            /outlet|tilbud/i.test(url),
+    outlet:            /outlet|tilbud|erbjudande/i.test(url),
     color_name:        specs.color_name || '',
     wheel_size:        specs.wheel_size || '',
     specs,
@@ -52,6 +52,8 @@ export function mapHitToBike(hit, { x = 0, y = 0 } = {}){
     spare_parts_count: hit.supplementary_types?.spare_part?.product_count ?? 0,
     x, y,
   };
+  // Land sendes bare for andre land enn Norge, så eldre databaser (før stores_v3) får samme payload som før
+  if (country && country !== 'NO') bike.country = country;
   // Sendes bare når vi faktisk vet lagerstatus per butikk (se stock.js)
   const stock = stockStoresFromHit(hit);
   if (Array.isArray(stock)) bike.stock_stores = stock.map(String);

@@ -93,6 +93,8 @@ window.THelper = (function () {
     return (_stores.find(x => x.id === want) || _stores[0] || {}).id || null;
   };
   const storeName = () => (stores().find(x => x.id === storeId()) || {}).name || '';
+  /* Valgt butikk med land/by/status (stores_v3). Eldre database uten disse feltene: norsk og i bruk. */
+  const currentStore = () => stores().find(x => x.id === storeId()) || null;
   /* Kan innlogget konto skrive i valgt butikk? (lista er medlemskapene når man er logget inn) */
   const canEditStore = () => !!getUser() && !!_stores && _stores.some(x => x.id === storeId());
 
@@ -115,23 +117,109 @@ window.THelper = (function () {
     return _stores;
   }
 
-  /* Setter inn butikkvelgeren i `host`. Bytte laster siden på nytt — enkelt og sikkert,
-     ingen side kan da blande data fra to butikker. Dev får «+ Ny butikk» nederst. */
+  /* Butikkvelgeren i `host`: en knapp med valgt butikk som åpner en søkbar liste (93 butikker
+     i Norge og Sverige er for mange for en vanlig nedtrekksliste). Bytte laster siden på nytt —
+     enkelt og sikkert, ingen side kan da blande data fra to butikker. Dev får «+ Ny butikk». */
+  const RECENT_KEY = 'thelper.store.recent';
+  const recentStores = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').filter(x => typeof x === 'string'); } catch { return []; } };
+  function pushRecent(id){
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recentStores().filter(x => x !== id)].slice(0, 4))); } catch {}
+  }
+  const COUNTRY_NAME = { NO: 'Norge', SE: 'Sverige' };
+  const fold = v => String(v || '').toLowerCase().replace(/æ/g, 'ae').replace(/[øö]/g, 'o').replace(/[åä]/g, 'a')
+                                    .normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const storeLabel = x => x ? x.name : (storeId() || 'Ingen butikk');
   function storeSelect(host){
     if (!host) return;
     injectCss();
     const list = stores(), cur = storeId();
+    const curStore = list.find(x => x.id === cur);
     host.classList.add('th-store');
-    const opts = list.map(x => `<option value="${esc(x.id)}" ${x.id === cur ? 'selected' : ''}>${esc(x.name)}</option>`).join('')
-      + (!list.length ? '<option value="">Ingen butikk</option>' : '')
-      + (isDev() ? '<option value="__new">+ Ny butikk…</option>' : '');
-    host.innerHTML = `<select aria-label="Butikk" title="${getUser() ? 'Butikkene du har tilgang til' : 'Butikk (logg inn for å endre)'}">${opts}</select>`;
-    const sel = host.querySelector('select');
-    sel.disabled = list.length < 2 && !isDev();
-    sel.onchange = async () => {
-      if (sel.value === '__new') { sel.value = cur || ''; await createStoreFlow(); return; }
-      if (sel.value && sel.value !== cur) { setStore(sel.value); location.reload(); }
+    const canPick = list.length > 1 || isDev();
+    host.innerHTML = `<button type="button" class="th-store-btn" aria-haspopup="dialog" ${canPick ? '' : 'disabled'}
+      title="${getUser() ? 'Bytt butikk' : 'Butikk (logg inn for å endre)'}"><span class="th-store-name">${esc(list.length || cur ? storeLabel(curStore) : 'Ingen butikk')}</span></button>`;
+    host.querySelector('button').onclick = () => storePicker();
+  }
+  function storePicker(){
+    injectCss();
+    const list = stores(), cur = storeId();
+    const byId = new Map(list.map(x => [x.id, x]));
+    const ov = document.createElement('div'); ov.className = 'th-ov';
+    ov.innerHTML = `<div class="th-dialog th-picker" role="dialog" aria-modal="true" aria-label="Velg butikk">
+      <div class="th-dialog-head">Velg butikk</div>
+      <input type="search" class="th-pick-q" placeholder="Søk etter butikk eller by…" autocomplete="off" aria-label="Søk etter butikk">
+      <div class="th-pick-list" role="listbox"></div>
+      <div class="th-row th-pick-foot">${isDev() ? '<button type="button" class="th-btn ghost" data-x="new">+ Ny butikk</button>' : ''}<button type="button" class="th-btn ghost" data-x="close">Lukk</button></div>
+    </div>`;
+    document.body.appendChild(ov);
+    const q = ov.querySelector('.th-pick-q'), box = ov.querySelector('.th-pick-list');
+    let rows = [], hi = -1;
+    const close = () => { document.removeEventListener('keydown', onKey, true); ov.remove(); };
+    const choose = id => {
+      if (!id) return;
+      pushRecent(id);
+      if (id === cur) { close(); return; }
+      setStore(id); location.reload();
     };
+    const item = x => {
+      const sub = x.city && !fold(x.name).includes(fold(x.city)) ? x.city : '';
+      return `<div class="th-pick-item${x.id === cur ? ' cur' : ''}" role="option" data-id="${esc(x.id)}" aria-selected="${x.id === cur}">
+        <span class="th-pick-main"><span class="th-pick-nm">${esc(x.name)}</span>${sub ? `<span class="th-pick-sub">${esc(sub)}</span>` : ''}</span>
+        ${x.active === false ? '<span class="th-pick-tag" title="Ingen ansatte eller sykler registrert ennå">Ikke i bruk</span>' : ''}
+        ${x.id === cur ? '<span class="th-pick-cur" aria-hidden="true">✓</span>' : ''}</div>`;
+    };
+    function render(){
+      const term = fold(q.value.trim());
+      const match = x => !term || term.split(/\s+/).every(t =>
+        fold(x.name).includes(t) || fold(x.city).includes(t) || fold(x.id).includes(t) || fold(COUNTRY_NAME[x.country] || '').startsWith(t));
+      const hits = list.filter(match);
+      const byName = (a, b) => a.name.localeCompare(b.name, 'nb');
+      let html = '', rest = hits;
+      if (!term && list.length > 6){
+        const rec = recentStores().map(id => byId.get(id)).filter(x => x && x.id !== cur).slice(0, 3);
+        const curS = byId.get(cur);
+        const top = [curS, ...rec].filter(Boolean);
+        if (top.length) html += `<div class="th-pick-sec">Valgt og nylig brukt</div>` + top.map(item).join('');
+        // Butikker i bruk først — med 93 butikker er de fleste ikke tatt i bruk ennå
+        const used = hits.filter(x => x.active !== false && !top.includes(x)).sort(byName);
+        if (used.length && hits.some(x => x.active === false)){
+          html += `<div class="th-pick-sec">I bruk <span>${used.length}</span></div>` + used.map(item).join('');
+          rest = hits.filter(x => x.active === false && !top.includes(x));
+        } else rest = hits.filter(x => !top.includes(x));
+      }
+      const countries = [...new Set(hits.map(x => x.country || 'NO'))];
+      const multi = countries.length > 1 || countries.some(c => c !== 'NO');
+      for (const c of ['NO', 'SE', ...countries.filter(c => c !== 'NO' && c !== 'SE')]){
+        const grp = rest.filter(x => (x.country || 'NO') === c).sort(byName);
+        if (!grp.length) continue;
+        if (multi) html += `<div class="th-pick-sec">${esc(COUNTRY_NAME[c] || c)} <span>${grp.length}</span></div>`;
+        html += grp.map(item).join('');
+      }
+      box.innerHTML = html || `<div class="th-pick-empty">Ingen butikk passer «${esc(q.value.trim())}».</div>`;
+      rows = [...box.querySelectorAll('.th-pick-item')];
+      hi = term && rows.length ? 0 : -1;
+      paint();
+    }
+    function paint(){
+      rows.forEach((r, i) => r.classList.toggle('hi', i === hi));
+      if (hi >= 0) rows[hi].scrollIntoView({ block: 'nearest' });
+    }
+    const onKey = e => {
+      if (e.key === 'Escape'){ e.stopPropagation(); e.preventDefault(); close(); }
+      else if (e.key === 'ArrowDown' && rows.length){ e.preventDefault(); hi = Math.min(rows.length - 1, hi + 1); paint(); }
+      else if (e.key === 'ArrowUp' && rows.length){ e.preventDefault(); hi = Math.max(0, hi - 1); paint(); }
+      else if (e.key === 'Enter' && hi >= 0){ e.preventDefault(); choose(rows[hi].dataset.id); }
+    };
+    document.addEventListener('keydown', onKey, true);
+    box.onclick = e => { const r = e.target.closest('.th-pick-item'); if (r) choose(r.dataset.id); };
+    q.oninput = render;
+    ov.onclick = e => { if (e.target === ov) close(); };
+    ov.querySelector('[data-x=close]').onclick = close;
+    const nb = ov.querySelector('[data-x=new]');
+    if (nb) nb.onclick = async () => { close(); await createStoreFlow(); };
+    render();
+    // tastaturet åpnes ikke av seg selv på mobil
+    if (!matchMedia('(pointer:coarse)').matches) q.focus();
   }
   async function createStoreFlow(){
     const name = (prompt('Navn på den nye butikken (f.eks. «Sarpsborg»):', '') || '').trim();
@@ -219,14 +307,31 @@ window.THelper = (function () {
          :where() gir null spesifisitet, så sidenes egne regler (f.eks. index.html som skjuler
          den ene av to velgere på stor/liten skjerm) alltid vinner over disse standardene. */
       :where(.th-store){display:inline-flex;align-items:center;gap:6px;min-width:0;}
-      :where(.th-store) select{appearance:none;-webkit-appearance:none;background:transparent;color:inherit;max-width:44vw;
+      :where(.th-store) :where(select,.th-store-btn){appearance:none;-webkit-appearance:none;background:transparent;color:inherit;max-width:44vw;
         border:1px solid rgba(128,140,160,.45);border-radius:8px;min-height:36px;padding:6px 26px 6px 10px;
-        font:600 12px/1.2 var(--th-font-ui);cursor:pointer;text-overflow:ellipsis;
+        font:600 12px/1.2 var(--th-font-ui);cursor:pointer;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;text-align:left;
         background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
         background-position:calc(100% - 13px) 50%,calc(100% - 9px) 50%;background-size:4px 4px;background-repeat:no-repeat;
         transition:border-color var(--th-dur);}
-      :where(.th-store) select:hover{border-color:var(--th-brand-2);}
-      :where(.th-store) select:disabled{cursor:default;opacity:.85;}
+      :where(.th-store) :where(select,.th-store-btn):hover{border-color:var(--th-brand-2);}
+      :where(.th-store) :where(select,.th-store-btn):disabled{cursor:default;opacity:.85;background-image:none;padding-right:10px;}
+      :where(.th-store-btn) .th-store-name{display:block;overflow:hidden;text-overflow:ellipsis;}
+      .th-picker{max-width:440px;display:flex;flex-direction:column;gap:10px;}
+      .th-pick-q{background:var(--th-bg);color:var(--th-text);border:1px solid var(--th-line);border-radius:var(--th-radius);padding:10px 12px;font:400 16px var(--th-font-ui);width:100%;}
+      .th-pick-q:focus{outline:none;border-color:var(--th-brand-2);box-shadow:0 0 0 3px rgba(38,132,230,.18);}
+      .th-pick-list{min-height:120px;max-height:min(56vh,520px);max-height:min(56dvh,520px);overflow-y:auto;overscroll-behavior:contain;margin:0 -6px;padding:0 6px;}
+      .th-pick-sec{position:sticky;top:0;z-index:1;background:var(--th-panel);font:600 10.5px/1 var(--th-font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--th-muted);padding:12px 4px 6px;display:flex;gap:6px;}
+      .th-pick-sec span{opacity:.6;}
+      .th-pick-item{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;min-height:44px;}
+      .th-pick-item:hover,.th-pick-item.hi{background:rgba(38,132,230,.14);}
+      .th-pick-item.cur{box-shadow:inset 2px 0 0 var(--th-yellow);}
+      .th-pick-main{flex:1;min-width:0;display:flex;flex-direction:column;}
+      .th-pick-nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+      .th-pick-sub{font:500 11px/1.4 var(--th-font-mono);color:var(--th-muted);}
+      .th-pick-tag{font:600 9.5px/1 var(--th-font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--th-muted);border:1px solid var(--th-line);border-radius:5px;padding:4px 6px;flex:none;}
+      .th-pick-cur{color:var(--th-yellow);font-weight:700;flex:none;}
+      .th-pick-empty{color:var(--th-muted);padding:18px 6px;font-size:14px;}
+      .th-pick-foot{margin-top:2px;}
       :where(.th-store) option{background:var(--th-panel);color:var(--th-text);}`;
     document.head.appendChild(st);
   }
@@ -357,5 +462,5 @@ window.THelper = (function () {
   return { SB_URL, SB_KEY, sb, esc, toast, TITLES, icon,
            getUser, role, level, canManage, isDev, clearSession,
            authModal, ensureUser, rpcAuth, rpcStore,
-           loadStores, stores, storeId, storeName, setStore, canEditStore, storeSelect };
+           loadStores, stores, storeId, storeName, setStore, canEditStore, storeSelect, storePicker, currentStore };
 })();
