@@ -36,7 +36,7 @@ export function mapHitToBike(hit, { x = 0, y = 0, base = BASE, country = null } 
   const specs = parseSheets(hit.sheets);
   const brand = hit.brand?.title || '';
   const bike = {
-    source_id:         String(url.match(/\/pn(\d+)(?:[/?#]|$)/)?.[1] || hit.objectID || '').trim(),
+    source_id:         String(url.match(/\/pn-?(\d+)(?:[/?#]|$)/)?.[1] || hit.objectID || '').trim(),
     name:              formatTitle(brand, specs.type, specs.model) || String(hit.title || '').trim(),
     descr:             String(hit.title || '').trim(),
     price:             Math.round(Number(hit.price) || 0),

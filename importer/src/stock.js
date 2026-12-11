@@ -5,9 +5,10 @@
 // treffet ikke sier noe om lager per butikk. null betyr «ingen endring i plassering» —
 // importen oppfører seg da som før.
 //
-// TODO: Feltnavnet i Thansens søkeindeks er ikke bekreftet ennå (indeksen var ikke
-// tilgjengelig fra utviklingsmiljøet). Når det er kjent, fyll inn utlesingen her og legg
-// et ekte treff i test/fixtures — resten av kjeden er ferdig og testet.
+// Bekreftet 2026-12-11: søkeindeksen har IKKE lager per butikk (bare in_stock, has_offers,
+// offers=[]). Produktsiden viser «Lagervara i 4 butiker», og lista over butikker hentes av
+// nettsiden når man trykker «Velg butikk». Den forespørselen må kartlegges før dette kan
+// fylles inn — resten av kjeden (stores_v2/v3/v4) er ferdig og testet.
 export function stockStoresFromHit(hit){
   void hit;
   return null;

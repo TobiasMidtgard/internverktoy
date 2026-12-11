@@ -610,6 +610,7 @@
       <option value="160">Rutenett 160</option>
     </select>
     <button class="btn" id="missingBtn" hidden title="Sykler på utstillingen uten stelnummer. Trykk for å gå til neste."></button>
+    <button class="btn" id="tidyBtn" hidden title="Still opp syklene på utstillingen i pene rader og kolonner, i samme rekkefølge som nå">Rydd opp</button>
     <button class="btn" id="exportBtn" title="Last ned varenummer og stelnummer for syklene i butikken">Eksporter stelnr.</button>
   </div>
 </header>
@@ -1108,6 +1109,73 @@ function loadFromServer(){
   return _loadInFlight;
 }
 
+/* ---------------- Plassering ----------------
+   Utstillingen er et rutenett: kort er 300 × 648 px, rutene 360 × 720 (40 px luft). Rutenettet
+   følger de kortene som står ute (øverste venstre kort er origo), så nye kort havner i samme
+   rader og kolonner som resten. */
+const CELL_W=360, CELL_H=720, CARD_W=300, CARD_H=648;
+function shownBikes(except){return bikes.filter(b=>!offDisplay(b)&&b.uid!==except);}
+function layoutGrid(except){
+  const list=shownBikes(except);
+  if(!list.length)return {x0:140,y0:140,cols:5,list};
+  const x0=Math.min(...list.map(b=>b.x)), y0=Math.min(...list.map(b=>b.y));
+  let cols=Math.max(1,...list.map(b=>Math.round((b.x-x0)/CELL_W)+1));
+  const rows=Math.max(1,...list.map(b=>Math.round((b.y-y0)/CELL_H)+1));
+  if(rows===1)cols=Math.max(cols,5);   // én rad: fyll bortover først, som på et tomt lerret
+  return {x0,y0,cols,list};
+}
+function cellFree(g,c,r){
+  const cx=g.x0+c*CELL_W, cy=g.y0+r*CELL_H;
+  return !g.list.some(b=>b.x<cx+CARD_W&&b.x+CARD_W>cx&&b.y<cy+CARD_H&&b.y+CARD_H>cy);
+}
+/* Første ledige rute, lest som tekst (venstre→høyre, ovenfra og ned) innenfor bredden
+   utstillingen har i dag. Er alt fullt, begynner en ny rad under. Med `near` (et annet kort):
+   nærmeste ledige rute ved siden av det, så en kopi havner rett ved originalen. */
+function freeSlot({near=null,except=null}={}){
+  const g=layoutGrid(except);
+  const rows=Math.max(1,...g.list.map(b=>Math.round((b.y-g.y0)/CELL_H)+1))+1;
+  let best=null,bestD=Infinity;
+  for(let r=0;r<=rows;r++)for(let c=0;c<g.cols+(near?1:0);c++){
+    if(!cellFree(g,c,r))continue;
+    const x=g.x0+c*CELL_W, y=g.y0+r*CELL_H;
+    if(!near)return {x,y};
+    const d=Math.hypot(x-near.x,(y-near.y)*0.8);
+    if(d<bestD){bestD=d;best={x,y};}
+  }
+  return best||{x:g.x0,y:g.y0+rows*CELL_H};
+}
+
+/* «Rydd opp»: samme rekkefølge som nå (rad for rad, venstre→høyre), pent rutenett.
+   Antall kolonner = den bredeste raden i dag. Angre i 5 sekunder. */
+async function tidyLayout(){
+  if(!isEditing())return;
+  const list=shownBikes();
+  if(list.length<2){toast('For få sykler til å rydde.');return;}
+  const y0=Math.min(...list.map(b=>b.y)), x0=Math.min(...list.map(b=>b.x));
+  const rowOf=b=>Math.round((b.y-y0)/CELL_H);
+  const counts={};list.forEach(b=>{const r=rowOf(b);counts[r]=(counts[r]||0)+1;});
+  const cols=Math.max(...Object.values(counts));
+  const ordered=list.slice().sort((a,b)=>(rowOf(a)-rowOf(b))||(a.x-b.x));
+  const before=new Map(list.map(b=>[b.uid,{x:b.x,y:b.y}]));
+  const moves=[];
+  ordered.forEach((b,i)=>{
+    const x=x0+(i%cols)*CELL_W, y=y0+Math.floor(i/cols)*CELL_H;
+    if(b.x!==x||b.y!==y){b.x=x;b.y=y;moves.push(b);}
+  });
+  if(!moves.length){toast('Syklene står allerede pent.',true);return;}
+  const place=b=>{const el=cardEl(b.uid);if(el){el.style.transition='left .3s var(--ease),top .3s var(--ease)';el.style.left=b.x+'px';el.style.top=b.y+'px';setTimeout(()=>{el.style.transition='';},350);}};
+  moves.forEach(place);cacheSave();
+  setTimeout(()=>fitAll(true),320);
+  const save=arr=>Promise.all(arr.map(b=>rpcUpdate(b.uid,{x:b.x,y:b.y}).then(()=>true).catch(()=>false)))
+    .then(res=>{if(res.some(ok=>!ok))toast('Noen posisjoner ble ikke lagret.');});
+  save(moves);
+  toast(`Ryddet ${moves.length} ${moves.length===1?'sykkel':'sykler'} i ${cols} kolonner.`,true,{label:'Angre',fn:()=>{
+    moves.forEach(b=>{const p=before.get(b.uid);b.x=p.x;b.y=p.y;place(b);});
+    cacheSave();save(moves);
+  }});
+}
+document.getElementById('tidyBtn').onclick=tidyLayout;
+
 /* ---------------- Realtime ---------------- */
 const pendingSaves=new Set();  // uids this client just wrote — suppress our own echo
 
@@ -1195,15 +1263,19 @@ async function softRemove(uid){
 }
 async function addToDisplay(uid){
   const b=bikes.find(x=>x.uid===uid); if(!b) return;
-  const prev=b.displayStatus;
+  const prev=b.displayStatus, px=b.x, py=b.y;
+  // Kortet beholdt posisjonen fra importen eller fra sist det stod ute — legg det heller
+  // i første ledige rute ved de andre syklene.
+  const slot=freeSlot({except:uid});
+  b.x=slot.x;b.y=slot.y;
   b.displayStatus='on_display';
   if(cardEl(uid))rebuildCard(b);else makeCard(b);
   cacheSave();refreshLibrary();closeLibrary();
   focusCard(b,true);
   try{
-    await rpcUpdate(uid,{display_status:'on_display'});
+    await rpcUpdate(uid,{display_status:'on_display',x:b.x,y:b.y});
   }catch(err){
-    b.displayStatus=prev;if(cardEl(uid))rebuildCard(b);cacheSave();refreshLibrary();
+    b.displayStatus=prev;b.x=px;b.y=py;if(cardEl(uid))rebuildCard(b);cacheSave();refreshLibrary();
     handleWriteError(err,'Innlegging');
   }
 }
@@ -1217,7 +1289,11 @@ async function cloneBike(uid){
   try{
     const nb=await rpcClone(uid, frame.trim());
     pendingSaves.add(nb.uid); setTimeout(()=>pendingSaves.delete(nb.uid),1500);
+    // Databasen legger kopien 48 px på skrå over originalen; flytt den til ledig rute ved siden av
+    const slot=freeSlot({near:src,except:nb.uid});
+    nb.x=slot.x;nb.y=slot.y;
     localUpsert(nb);
+    rpcUpdate(nb.uid,{x:nb.x,y:nb.y}).catch(err=>handleWriteError(err,'Plassering'));
     closeDetail();
     focusCard(nb,true);
     toast('Sykkel duplisert ✓',true);
@@ -1734,6 +1810,7 @@ function updateLockUI(){
   bikesBtn.classList.toggle('primary',editing);
   if(!editing)clearSelection();
   document.getElementById('autoBtn').hidden=!(editing&&T.canManage());
+  document.getElementById('tidyBtn').hidden=!editing;
   refreshLibrary();
 }
 /* stores_v2: butikksjef kobler butikken til et Thansen-butikknummer. Nattlig import legger
@@ -1878,9 +1955,10 @@ saveBtn.onclick=async ()=>{
       if(updated)localUpsert(updated);
       closeEditor();
     } else {
-      const cx=(stage.clientWidth/2 - tx)/scale - 150;
-      const cy=(stage.clientHeight/2 - ty)/scale - 130;
-      const created=await rpcAdd(dbPayload({...data,x:snapVal(cx),y:snapVal(cy)}));
+      // Ny sykkel: første ledige rute ved de andre syklene (ikke midt i skjermen, som kunne
+      // være hvor som helst på lerretet etter panorering og zoom)
+      const slot=freeSlot();
+      const created=await rpcAdd(dbPayload({...data,x:slot.x,y:slot.y}));
       localUpsert(created);   // idempotent — safe even if the realtime echo beat us here
       closeEditor();
       focusCard(created,true);
