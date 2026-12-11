@@ -1,0 +1,126 @@
+name: Migrate database
+# Kjører nye migreringer i supabase/ mot produksjonsdatabasen når de merges til main.
+#  - Bare NYE filer (lagt til i pushen) kjøres automatisk. En endret, eldre fil kjøres
+#    aldri av seg selv: mange gamle migreringer ble kjørt i SQL-editoren og er ikke
+#    loggført, og en re-kjøring av f.eks. tasks_v13.sql ville slettet data.
+#  - Filer som allerede står i schema_migrations hoppes over (trygt å kjøre to ganger).
+#  - Før noe kjøres tas en kryptert backup (artifakt, 30 dager), som i backup-db.yml.
+#  - «Run workflow» (manuelt) kjører filene du skriver inn, eller bare sjekker status.
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/*.sql']
+  workflow_dispatch:
+    inputs:
+      files:
+        description: 'Filer, adskilt med mellomrom (f.eks. supabase/stores_v3.sql db/test_stores_v3.sql)'
+        type: string
+        required: true
+      check_only:
+        description: 'Bare sjekk om de er kjørt (endrer ingenting)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: migrate-db
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    env:
+      PGHOST: ${{ secrets.DB_PGHOST }}
+      PGPORT: ${{ secrets.DB_PGPORT }}
+      PGUSER: ${{ secrets.DB_PGUSER }}
+      PGPASSWORD: ${{ secrets.DB_PGPASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      - name: Find migrations
+        id: find
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+          INPUT_FILES: ${{ inputs.files }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = workflow_dispatch ]; then
+            list=$(printf '%s\n' $INPUT_FILES)
+          elif [ -z "$BEFORE" ] || [ "$BEFORE" = 0000000000000000000000000000000000000000 ]; then
+            list=""
+          else
+            # Nye filer i den rekkefølgen de ble lagt til (eldste commit først)
+            list=$(git log --reverse --diff-filter=A --name-only --format= "$BEFORE..$AFTER" -- 'supabase/*.sql' | awk 'NF && !seen[$0]++')
+            changed=$(git diff --name-only --diff-filter=M "$BEFORE" "$AFTER" -- 'supabase/*.sql' || true)
+            for f in $changed; do echo "::warning::$f er endret, men kjøres ikke automatisk (eldre migrering). Kjør den manuelt om det er meningen."; done
+          fi
+          out=""
+          for f in $list; do
+            case "$f" in
+              supabase/schema-snapshot.sql) continue ;;
+            esac
+            if ! [[ "$f" =~ ^(supabase/[A-Za-z0-9_.-]+|db/test_[A-Za-z0-9_.-]+)\.sql$ ]]; then
+              echo "::error::Ugyldig filnavn: $f (bare supabase/*.sql og db/test_*.sql)"; exit 1
+            fi
+            [ -f "$f" ] || { echo "::error::Finnes ikke: $f"; exit 1; }
+            out="$out $f"
+          done
+          echo "files=${out# }" >> "$GITHUB_OUTPUT"
+          echo "Filer: ${out:-(ingen)}"
+
+      - uses: actions/setup-node@v4
+        if: steps.find.outputs.files != ''
+        with: { node-version: '22' }
+      - run: npm ci
+        if: steps.find.outputs.files != ''
+        working-directory: db
+
+      - name: Status
+        if: steps.find.outputs.files != ''
+        env:
+          FILES: ${{ steps.find.outputs.files }}
+        run: for f in $FILES; do node db/run.mjs "$f" --check; done
+
+      # Krypteres fordi artifakter i et offentlig repo kan lastes ned av alle innloggede.
+      - name: Backup before migrating
+        if: steps.find.outputs.files != '' && !(github.event_name == 'workflow_dispatch' && inputs.check_only)
+        env:
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          node db/backup.mjs
+          tar -czf backup.tgz -C db backups
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in backup.tgz -out "pre-migrate-$(date -u +%Y-%m-%dT%H%M).tgz.enc" -pass env:BACKUP_PASSPHRASE
+          rm -rf backup.tgz db/backups
+
+      - uses: actions/upload-artifact@v4
+        if: steps.find.outputs.files != '' && !(github.event_name == 'workflow_dispatch' && inputs.check_only)
+        with:
+          name: pre-migrate-backup-${{ github.run_number }}
+          path: '*.tgz.enc'
+          retention-days: 30
+
+      - name: Run migrations
+        if: steps.find.outputs.files != '' && !(github.event_name == 'workflow_dispatch' && inputs.check_only)
+        env:
+          FILES: ${{ steps.find.outputs.files }}
+        run: |
+          set -euo pipefail
+          for f in $FILES; do
+            node db/run.mjs "$f" --skip-applied
+          done
+
+      - name: Create issue on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" \
+            --title "Databasemigrering feilet $(date -u +%F)" \
+            --body "Migrering mot produksjonsdatabasen feilet. Se kjøringen: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
