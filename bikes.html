@@ -515,6 +515,32 @@
     font-size:min(calc(12px / var(--z,1)),30px);}
   #canvas.far .card:hover{transform:none;}
 
+  /* ---------- Mangler stelnummer ---------- */
+  .card.no-frame{border-color:rgba(227,6,19,.65);box-shadow:0 0 0 1px rgba(227,6,19,.35),var(--shadow);}
+  .badge.nofr{border-color:var(--danger);background:rgba(227,6,19,.16);color:var(--danger-ink);}
+  .barcode-label.nofr-label{color:var(--danger-ink);font-weight:700;}
+  #canvas.far .far-missing{display:inline-block;align-self:flex-start;font:800 min(calc(10px / var(--z,1)),22px)/1.1 var(--font-mono);
+    letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--danger);
+    padding:.35em .6em;border-radius:.35em;}
+  .far-missing{display:none;}
+  .lib-nofr{color:var(--danger-ink);font-weight:700;}
+  #missingBtn{border-color:rgba(227,6,19,.6);color:var(--danger-ink);}
+  #missingBtn:hover{border-color:var(--danger);color:#fff;}
+  .detail-nofr{margin:6px 0 0;padding:8px 10px;border:1px solid var(--danger);border-radius:8px;
+    background:rgba(227,6,19,.12);color:var(--danger-ink);font:600 12px/1.4 var(--font-ui);}
+
+  /* ---------- Innlastingsstatus ---------- */
+  .load-state{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;
+    display:flex;align-items:center;gap:12px;max-width:min(92vw,440px);padding:14px 18px;
+    background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);
+    font-size:14px;line-height:1.4;color:var(--ink);}
+  .load-state[hidden]{display:none;}
+  .load-state.error{border-color:rgba(227,6,19,.6);}
+  .load-state .btn{flex:none;}
+  .ls-spin{width:16px;height:16px;flex:none;border-radius:50%;border:2px solid var(--line);border-top-color:var(--accent-2);
+    animation:ls-spin .8s linear infinite;}
+  @keyframes ls-spin{to{transform:rotate(360deg)}}
+
   /* ---------- Eksportdialog (stelnummeroversikt) ---------- */
   #exportModal{position:fixed;inset:0;z-index:120;display:none;padding:18px;
     background:rgba(6,9,13,.72);}
@@ -583,6 +609,7 @@
       <option value="80">Rutenett 80</option>
       <option value="160">Rutenett 160</option>
     </select>
+    <button class="btn" id="missingBtn" hidden title="Sykler på utstillingen uten stelnummer. Trykk for å gå til neste."></button>
     <button class="btn" id="exportBtn" title="Last ned varenummer og stelnummer for syklene i butikken">Eksporter stelnr.</button>
   </div>
 </header>
@@ -590,6 +617,7 @@
 <div id="stage">
   <div id="canvas"></div>
 </div>
+<div class="load-state" id="loadState" role="status" aria-live="polite" hidden></div>
 
 <div class="hint" id="hint">Dra for å panorere · rull eller knip for å zoome · dobbelttrykk et kort for detaljer · trykk en strekkode for å forstørre</div>
 
@@ -713,7 +741,7 @@
 
 <div id="toast" role="status"></div>
 
-<script src="shared.js?v=19"></script>
+<script src="shared.js?v=21"></script>
 <script src="bikes-export.js?v=1"></script>
 <script>
 /* ================= Supabase config (delt med resten av suiten via shared.js) ================= */
@@ -737,6 +765,10 @@ const stage  = document.getElementById('stage');
 /* ---------------- helpers ---------------- */
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function nok(n){return (Number(n)||0).toLocaleString('nb-NO')+' kr';}
+
+/* Mangler stelnummer (rammenummer)? Samme regel som eksporten bruker. */
+const missingFrame = b => !String(b.frame==null?'':b.frame).trim();
+const offDisplay = b => !!(b.hidden||b.discontinued||b.displayStatus==='non_display');
 
 /* DB row -> client object, and client -> DB payload */
 function fromRow(r){
@@ -829,7 +861,8 @@ function imgPlaceholder(){const d=document.createElement('div');d.className='car
 function makeCard(b){
   const el = document.createElement('div');
   const isNonDisplay = b.displayStatus === 'non_display';
-  el.className='card'+((b.hidden||b.discontinued||isNonDisplay)?' is-hidden':'');
+  const noFrame = missingFrame(b);
+  el.className='card'+((b.hidden||b.discontinued||isNonDisplay)?' is-hidden':'')+(noFrame?' no-frame':'');
   el.style.left=b.x+'px';
   el.style.top =b.y+'px';
   el.dataset.uid=b.uid;
@@ -837,7 +870,8 @@ function makeCard(b){
               : b.availability==='OutOfStock' ? '<span class="badge oos">Utsolgt</span>' : '';
   const flags = (b.source==='thansen'?`<span class="badge synced">${window.THelper.icon('sync')} Thansen</span>`:'')
               + (b.outlet?'<span class="badge flag">Outlet</span>':'')
-              + (b.discontinued?'<span class="badge flag">Utgått</span>':'');
+              + (b.discontinued?'<span class="badge flag">Utgått</span>':'')
+              + (noFrame?'<span class="badge nofr" title="Sykkelen mangler stelnummer (rammenummer)">Mangler stelnr.</span>':'');
   el.innerHTML=`
     ${b.image_url?`<img class="card-img" src="${esc(b.image_url)}" alt="" loading="lazy" draggable="false" onerror="this.replaceWith(imgPlaceholder())">`:`<div class="card-img card-img-ph">${IMG_PH_SVG}</div>`}
     <div class="card-head">
@@ -862,10 +896,12 @@ function makeCard(b){
         <svg class="bc-svg"></svg>
         <div class="barcode-label">${b.frame?'RAMME':'VARENR'} · ${esc(b.frame||b.itemNumber||'—')}</div>
         ${b.frame&&b.itemNumber&&b.itemNumber!==b.frame?`<div class="barcode-label">VARENR · ${esc(b.itemNumber)}</div>`:''}
+        ${noFrame?'<div class="barcode-label nofr-label">STELNR · MANGLER</div>':''}
       </div>
       <div class="tap-note">Trykk strekkoden for fullskjerm</div>
     </div>
     <div class="far-label" aria-hidden="true">
+      ${noFrame?'<div class="far-missing">Mangler stelnr.</div>':''}
       <div class="far-name">${esc(b.name)}</div>
       <div class="far-price">${nok(b.price)}</div>
       ${(b.frame||b.itemNumber)?`<div class="far-sub">${esc(b.frame||b.itemNumber)}</div>`:''}
@@ -910,7 +946,12 @@ function makeCard(b){
 function cardEl(u){return [...canvas.children].find(c=>c.dataset.uid===u);}
 function rebuildCard(b){const old=cardEl(b.uid);if(old)old.remove();makeCard(b);}
 function clearCards(){[...canvas.querySelectorAll('.card')].forEach(c=>c.remove());}
-function cacheSave(){try{localStorage.setItem(cacheKey(),JSON.stringify(bikes));}catch(e){}}
+/* Cachen tar med reservedeler når det er plass. Blir lista for stor for localStorage (~5 MB),
+   lagres den uten reservedelene i stedet for å feile stille, så neste oppstart fortsatt har kort. */
+function cacheSave(){
+  try{localStorage.setItem(cacheKey(),JSON.stringify(bikes));return;}catch(e){}
+  try{localStorage.setItem(cacheKey(),JSON.stringify(bikes.map(b=>({...b,spareParts:[]}))));}catch(e){}
+}
 function renderAll(){
   clearCards();bikes.forEach(makeCard);refreshLibrary();
   // kort fade-up KUN ved første innlasting (cache/server → innhold), aldri ved re-render
@@ -919,7 +960,15 @@ function renderAll(){
     [...canvas.querySelectorAll('.card')].slice(0,9).forEach((el,i)=>{ el.classList.add('card-enter'); el.style.animationDelay=(i*25)+'ms'; });
   }
 }
-function applyList(list){bikes=list;renderAll();cacheSave();initialFit();}
+/* Tegner bare på nytt når lista faktisk er endret: hver gjenoppkobling av sanntid (f.eks. når
+   fanen får fokus igjen på mobil) henter alt på nytt, og full omtegning ga blinkende kort og
+   bilder som lastet inn igjen. */
+function applyList(list){
+  const same=bikes.length===list.length&&JSON.stringify(list)===JSON.stringify(bikes);
+  bikes=list;
+  if(!same){renderAll();cacheSave();}
+  initialFit();
+}
 /* første gang syklene er tegnet: vis hele utstillingen i stedet for øvre venstre hjørne */
 let _didInitialFit=false;
 function initialFit(){
@@ -934,11 +983,129 @@ function bootFromCache(){
     if(raw){const arr=JSON.parse(raw);if(Array.isArray(arr)&&arr.length){bikes=arr;renderAll();initialFit();}}
   }catch(e){}
 }
-async function loadFromServer(){
-  if(!T.storeId()){toast('Du er ikke lagt til i noen butikk ennå.');return;}
-  const {data,error}=await sb.from('bikes').select('*').eq('store_id',T.storeId()).order('name');
-  if(error){toast('Fikk ikke kontakt med serveren, viser siste lagrede kopi.');return;}
-  applyList(data.map(fromRow));
+
+/* Tomt lerret etter innlasting (ny butikk: hele katalogen ligger i arkivet til noen legger
+   syklene ut, eller til automatisk plassering fra butikkens lager er slått på). */
+function updateEmptyState(){
+  if(!_loadedOnce)return;
+  const any=bikes.some(b=>!offDisplay(b));
+  if(any){showLoadState(null);return;}
+  showLoadState('empty',
+    bikes.length?`Ingen sykler på utstillingen ennå. ${bikes.length} sykler ligger klare i «Sykler»: lås opp redigering og trykk «+ Legg til».`
+                :'Ingen sykler i denne butikken ennå. Katalogen fra Thansen kommer med neste natts import.');
+}
+
+/* Teller i toppfeltet: sykler på utstillingen uten stelnummer. Trykk går til neste. */
+const missingBtn=document.getElementById('missingBtn');
+let _missingIdx=-1;
+function missingOnDisplay(){
+  return bikes.filter(b=>missingFrame(b)&&!offDisplay(b)).sort((a,b)=>(a.y-b.y)||(a.x-b.x));
+}
+function updateMissingUI(){
+  if(!missingBtn)return;
+  const n=missingOnDisplay().length;
+  missingBtn.hidden=!n;
+  missingBtn.textContent=n?`${n} uten stelnr.`:'';
+}
+if(missingBtn) missingBtn.onclick=()=>{
+  const list=missingOnDisplay();
+  if(!list.length){updateMissingUI();return;}
+  _missingIdx=(_missingIdx+1)%list.length;
+  focusCard(list[_missingIdx],true);
+  toast(`${_missingIdx+1} av ${list.length}: ${list[_missingIdx].name}`);
+};
+
+/* ---------------- Innlasting fra serveren ----------------
+   - Supabase gir maks 1000 rader per spørring. Hver butikk har sin egen kopi av hele
+     Thansen-katalogen (også syklene som ikke står ute), så lista hentes side for side.
+   - Oppstart og sanntids-tilkoblingen ba begge om full innlasting samtidig, og svaret som kom
+     sist vant, selv om det var det eldste. Nå deles én pågående innlasting, og et svar som er
+     utdatert (nyere innlasting startet) kastes.
+   - Hengende forespørsler (dårlig nett) avbrytes etter 20 s, og feil prøves på nytt med økende
+     pause. Uten cache vises en tydelig melding med «Prøv igjen» i stedet for et tomt lerret. */
+const PAGE_SIZE=1000, LOAD_TIMEOUT_MS=20000;
+let _loadSeq=0, _loadInFlight=null, _loadAgain=false, _retryTimer=null, _retryDelay=2000, _loadedOnce=false;
+const loadState=document.getElementById('loadState');
+function showLoadState(kind,msg){
+  if(!loadState)return;
+  if(!kind){loadState.hidden=true;return;}
+  loadState.hidden=false;
+  loadState.className='load-state '+kind;
+  loadState.innerHTML=kind==='loading'
+    ?`<span class="ls-spin" aria-hidden="true"></span><span>${esc(msg)}</span>`
+    :kind==='error'
+    ?`<span>${esc(msg)}</span><button class="btn" type="button" data-retry>Prøv igjen</button>`
+    :kind==='inactive'
+    ?`<span>${esc(msg)}</span>${T.isDev()?'<button class="btn primary" type="button" data-activate>Ta i bruk</button>':''}`
+    :`<span>${esc(msg)}</span><button class="btn" type="button" data-open-lib>Sykler</button>`;
+  const r=loadState.querySelector('[data-retry]');
+  if(r)r.onclick=()=>{_retryDelay=2000;loadFromServer();};
+  const a=loadState.querySelector('[data-activate]');
+  if(a)a.onclick=async()=>{
+    a.disabled=true;a.textContent='Tar i bruk…';
+    try{await T.rpcStore('activate_store');await T.loadStores();T.storeSelect(document.getElementById('storeSel'));loadFromServer();}
+    catch(err){a.disabled=false;a.textContent='Ta i bruk';toast('Kunne ikke ta i bruk butikken: '+((err&&err.message)||'ukjent feil'));}
+  };
+  const l=loadState.querySelector('[data-open-lib]');
+  if(l)l.onclick=()=>openLibrary();
+}
+async function fetchAllBikes(storeId){
+  const ctl=new AbortController();
+  const timer=setTimeout(()=>ctl.abort(),LOAD_TIMEOUT_MS);
+  try{
+    const rows=[];
+    for(let from=0;;from+=PAGE_SIZE){
+      const {data,error}=await sb.from('bikes').select('*').eq('store_id',storeId)
+        .order('name').order('uid').range(from,from+PAGE_SIZE-1).abortSignal(ctl.signal);
+      if(error)throw error;
+      rows.push(...(data||[]));
+      if(!data||data.length<PAGE_SIZE)break;
+    }
+    return rows;
+  }finally{clearTimeout(timer);}
+}
+function loadFromServer(){
+  // én innlasting om gangen; kommer et nytt ønske underveis (f.eks. sanntid koblet til etter at
+  // oppstartshentingen startet), hentes det én gang til etterpå så ingen endringer går tapt
+  if(_loadInFlight){_loadAgain=true;return _loadInFlight;}
+  if(_retryTimer){clearTimeout(_retryTimer);_retryTimer=null;}
+  const storeId=T.storeId();
+  if(!storeId){
+    showLoadState('error',T.getUser()?'Du er ikke lagt til i noen butikk ennå. Be butikksjefen legge deg til.':'Fant ingen butikker. Sjekk nettet.');
+    return Promise.resolve();
+  }
+  const cs=T.currentStore();
+  if(cs&&cs.active===false){
+    showLoadState('inactive',`${cs.name} er ikke tatt i bruk i Velodex ennå. Butikken tas i bruk når første ansatt legges til${T.isDev()?', eller nå':''}.`);
+    return Promise.resolve();
+  }
+  const seq=++_loadSeq;
+  if(!_loadedOnce&&!bikes.length)showLoadState('loading','Laster sykler…');
+  _loadInFlight=(async()=>{
+    try{
+      const rows=await fetchAllBikes(storeId);
+      if(seq!==_loadSeq||storeId!==T.storeId())return;   // utdatert svar
+      _loadedOnce=true;_retryDelay=2000;
+      applyList(rows.map(fromRow));
+      updateEmptyState();
+    }catch(err){
+      if(seq!==_loadSeq)return;
+      const why=(err&&err.name==='AbortError')?'Serveren svarte ikke':'Fikk ikke kontakt med serveren';
+      console.warn('bikes: innlasting feilet',err);
+      if(bikes.length){
+        if(!_loadedOnce)toast(why+'. Viser siste lagrede kopi, prøver igjen…');
+        showLoadState(null);
+      } else {
+        showLoadState('error',why+'. Prøver igjen om '+Math.round(_retryDelay/1000)+' s…');
+      }
+      _retryTimer=setTimeout(()=>{_retryTimer=null;loadFromServer();},_retryDelay);
+      _retryDelay=Math.min(_retryDelay*2,60000);
+    }finally{
+      _loadInFlight=null;
+      if(_loadAgain){_loadAgain=false;if(!_retryTimer)loadFromServer();}
+    }
+  })();
+  return _loadInFlight;
 }
 
 /* ---------------- Realtime ---------------- */
@@ -1090,6 +1257,7 @@ function libVisible(){
   return list.sort((a,b)=>a.name.localeCompare(b.name));
 }
 function refreshLibrary(){
+  updateMissingUI();updateEmptyState();
   const editing=isEditing();
   libCreate.style.display = editing ? '' : 'none';
   const list=libVisible();
@@ -1103,7 +1271,8 @@ function refreshLibrary(){
     const offCanvas=editing && (off||hid);
     const syn=b.source==='thansen'?` <span class="lib-syn">${window.THelper.icon('sync')}</span>`:'';
     const status=off?' · ikke på utstilling':(hid?' · skjult':'');
-    const sub=`${b.wheel_size?esc(b.wheel_size)+' · ':''}${nok(b.price)}${editing?status:''}`;
+    const nofr=missingFrame(b)&&(editing||!(off||hid))?' · <span class="lib-nofr">mangler stelnr.</span>':'';
+    const sub=`${b.wheel_size?esc(b.wheel_size)+' · ':''}${nok(b.price)}${editing?status:''}${nofr}`;
     const right = !editing ? ''
       : offCanvas ? `<button class="lib-add" data-lib-add="${esc(b.uid)}">+ Legg til</button>`
       : `<span class="lib-chip">På utstilling</span>`;
@@ -1441,6 +1610,7 @@ function openDetail(b){
           ${b.image_url?`<img class="detail-img" src="${esc(b.image_url)}" alt="" draggable="false" onerror="this.remove()">`:''}
           <div class="price-row"><span class="price-k">Pris</span><span class="price-lead"></span><span class="detail-price">${nok(b.price)}</span></div>
           ${(flags||avail)?`<div class="badges">${flags}${avail}</div>`:''}
+          ${missingFrame(b)?`<div class="detail-nofr">Mangler stelnummer. ${isEditing()?'Trykk blyanten på kortet og fyll inn rammenummeret.':'Lås opp redigering for å legge det inn.'}</div>`:''}
           ${(b.frame||b.itemNumber)?`<div class="barcode-box" data-d-bc><svg class="d-bc-svg"></svg><div class="barcode-label">${b.frame?'RAMME':'VARENR'} · ${esc(b.frame||b.itemNumber)}</div>${b.frame&&b.itemNumber&&b.itemNumber!==b.frame?`<div class="barcode-label">VARENR · ${esc(b.itemNumber)}</div>`:''}</div><div class="tap-note">Trykk strekkoden for fullskjerm</div>`:''}
         </div>
         <div class="detail-col">
