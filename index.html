@@ -124,6 +124,28 @@ h1.headline{margin:0;font:900 clamp(32px,9.5vw,150px)/.95 var(--th-font-ui);lett
 .p-desc{margin:0;color:var(--th-muted);font-size:14px;max-width:44ch}
 .p-live{margin:4px 0 0;font:500 12px var(--th-font-mono);color:var(--th-muted);letter-spacing:.02em;min-height:16px}
 .p-live b{color:var(--th-yellow);font-weight:600}
+/* Hurtiginfo per verktøy: spesifikasjonsark-celler (mono-etikett over tall) + én forklarende linje.
+   Tonene: gul = bør ses på, lys rød = avvik/overtid, lys blå = i orden. */
+.p-stats{display:flex;flex-wrap:wrap;gap:10px 22px;margin:8px 0 0;padding-top:12px;border-top:1px solid rgba(38,132,230,.14)}
+.p-stats[hidden]{display:none}
+.st{display:flex;flex-direction:column;gap:3px;min-width:0}
+.st-k{font:600 10px/1.2 var(--th-font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--th-muted);white-space:nowrap}
+.st-v{font:600 clamp(17px,1.5vw,21px)/1.15 var(--th-font-mono);color:var(--th-text);font-variant-numeric:tabular-nums;white-space:nowrap}
+.st-v small{font:500 11px var(--th-font-mono);color:var(--th-muted);margin-left:3px}
+.st.warn .st-v{color:var(--th-yellow)}
+.st.bad .st-v{color:#ff9b9b}
+.st.ok .st-v{color:#7db8f0}
+.st-bar{display:block;width:100%;min-width:72px;height:3px;margin-top:3px;border-radius:2px;background:rgba(38,132,230,.18);overflow:hidden}
+.st-bar i{display:block;height:100%;width:0;background:var(--th-brand-2);border-radius:2px;transition:width .9s var(--th-ease)}
+.st.done .st-bar i{background:#7db8f0}
+.p-live.warn{color:var(--th-yellow)}
+.p-live.bad{color:#ff9b9b}
+.p-live.ok{color:#7db8f0}
+@media(max-width:640px){
+  /* mobil: tallene sier mer enn beskrivelsen når de finnes */
+  .portal.has-stats .p-desc{display:none}
+  .p-stats{gap:8px 18px;padding-top:10px}
+}
 .p-open{margin-top:10px;display:inline-flex;align-items:center;gap:8px;width:max-content;color:var(--th-yellow);font:700 13px var(--th-font-ui);padding-bottom:3px;background:linear-gradient(var(--th-yellow),var(--th-yellow)) left bottom/0% 1px no-repeat;transition:background-size var(--th-dur-slow) var(--th-ease)}
 .portal:hover .p-open,.portal:focus-visible .p-open{background-size:100% 1px}
 .p-open .th-ic{transition:transform var(--th-dur) var(--th-ease)}
@@ -277,6 +299,7 @@ html.th-cursor input,html.th-cursor select,html.th-cursor textarea,html.th-curso
       <span class="p-index">01 / SYKKELREGISTER</span>
       <h2 class="p-name">Velodex</h2>
       <p class="p-desc">Hele utvalget som flyttbare kort på ett lerret: spesifikasjoner, strekkoder og reservedeler.</p>
+      <div class="p-stats" id="statsVelodex" hidden></div>
       <p class="p-live" id="liveVelodex" data-static="Søkbart register med skannevennlige strekkoder.">Søkbart register med skannevennlige strekkoder.</p>
       <span class="p-open">Åpne <svg class="th-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span>
     </a>
@@ -292,6 +315,7 @@ html.th-cursor input,html.th-cursor select,html.th-cursor textarea,html.th-curso
       <span class="p-index">02 / UKESPLAN</span>
       <h2 class="p-name">ButikkPlanlegger</h2>
       <p class="p-desc">Oppgavetavle og ukesplan: tildeling per dag, frister og vaktstatus.</p>
+      <div class="p-stats" id="statsTasks" hidden></div>
       <p class="p-live" id="liveTasks" data-static="Kanban, ukesrutenett og varsler.">Kanban, ukesrutenett og varsler.</p>
       <span class="p-open">Åpne <svg class="th-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span>
     </a>
@@ -305,6 +329,7 @@ html.th-cursor input,html.th-cursor select,html.th-cursor textarea,html.th-curso
       <span class="p-index">03 / KUNNSKAPSBASE</span>
       <h2 class="p-name">Kunnskapsbase</h2>
       <p class="p-desc">Søkbar intern wiki med gode kilder og XAL-snarveier.</p>
+      <div class="p-stats" id="statsWiki" hidden></div>
       <p class="p-live" id="liveWiki" data-static="Artikler, kilder og kommandoer.">Artikler, kilder og kommandoer.</p>
       <span class="p-open">Åpne <svg class="th-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span>
     </a>
@@ -320,6 +345,7 @@ html.th-cursor input,html.th-cursor select,html.th-cursor textarea,html.th-curso
       <span class="p-index">04 / KASSEOPPGJØR</span>
       <h2 class="p-name">Kasseoppgjør</h2>
       <p class="p-desc">Telling av safe og kasse: sedler, mynt, ruller og vekt — med avvik mot målet.</p>
+      <div class="p-stats" id="statsKasse" hidden></div>
       <p class="p-live" id="liveKasse" data-static="Safe, åpning og lukking i én telling.">Safe, åpning og lukking i én telling.</p>
       <span class="p-open">Åpne <svg class="th-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg></span>
     </a>
@@ -487,60 +513,225 @@ function tick(){
 }
 tick(); setInterval(tick, 1000);
 
-/* ---------- live data (kun lesing, feiler stille, 4s frist) ---------- */
+/* ---------- hurtiginfo på verktøyflisene (kun lesing, feiler stille, 4–6 s frist) ----------
+   Hver flis får 2–3 celler (mono-etikett over tall) og én forklarende linje. Reglene speiler
+   verktøysidene: «mangler stelnummer» = tomt frame på utstilte sykler (bikes.html), «i dag» og
+   «overtid» følger tavla i tasks.html. Mangler data eller nett, står den statiske teksten. */
 const TMO = (p, ms) => Promise.race([Promise.resolve(p), new Promise((_, rej) => setTimeout(() => rej(new Error('tidsavbrudd')), ms))]);
-function fallback(el){ el.textContent = el.dataset.static; }
-function countTo(el, n, label){
-  el.innerHTML = '<b data-n>0</b> ' + label;
-  const b = el.querySelector('[data-n]');
-  if (reduced){ b.textContent = n; return; }
+const $id = id => document.getElementById(id);
+const esc = v => T ? T.esc(v) : String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtInt = n => Number(n).toLocaleString('nb-NO');
+function note(el, text, tone){
+  el.className = 'p-live' + (tone ? ' ' + tone : '');
+  el.textContent = text;
+}
+function fallback(key){
+  const st = $id('stats' + key), el = $id('live' + key);
+  st.hidden = true; st.innerHTML = '';
+  st.closest('.portal').classList.remove('has-stats');
+  note(el, el.dataset.static);
+}
+/* Tall teller opp (900 ms, ease-out) med mindre redusert bevegelse er på. */
+function countUp(b, n){
+  if (reduced){ b.textContent = fmtInt(n); return; }
   const t0 = performance.now(), dur = 900;
   (function step(t){
     const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-    b.textContent = Math.round(n * e);
+    b.textContent = fmtInt(Math.round(n * e));
     if (k < 1) requestAnimationFrame(step);
   })(t0);
 }
+/* cells: [{k:'Etikett', n:tall | v:'tekst', unit:'av 12', tone:'ok|warn|bad|done', bar:0..1, title}] */
+function renderStats(key, cells, line, lineTone){
+  const st = $id('stats' + key), el = $id('live' + key);
+  st.innerHTML = cells.map((c, i) => `<span class="st${c.tone ? ' ' + c.tone : ''}"${c.title ? ` title="${esc(c.title)}"` : ''}>
+      <span class="st-k">${esc(c.k)}</span>
+      <span class="st-v"><span data-i="${i}">${c.n != null ? (reduced ? fmtInt(c.n) : '0') : esc(c.v)}</span>${c.unit ? `<small>${esc(c.unit)}</small>` : ''}</span>
+      ${c.bar != null ? '<span class="st-bar" aria-hidden="true"><i></i></span>' : ''}
+    </span>`).join('');
+  st.hidden = false;
+  st.closest('.portal').classList.add('has-stats');
+  cells.forEach((c, i) => { if (c.n != null) countUp(st.querySelector(`[data-i="${i}"]`), c.n); });
+  requestAnimationFrame(() => st.querySelectorAll('.st-bar i').forEach((b, j) => {
+    const c = cells.filter(x => x.bar != null)[j];
+    b.style.width = Math.round(Math.max(0, Math.min(1, c.bar)) * 100) + '%';
+  }));
+  if (line != null) note(el, line, lineTone); else { el.className = 'p-live'; el.textContent = ''; }
+}
+/* PostgREST kutter på 1000 rader: hent i sider (samme mønster som bikes/tasks) */
+async function fetchStoreRows(table, cols, store){
+  const out = [], page = 1000;
+  for (let from = 0; from < 20000; from += page){
+    const r = await TMO(T.sb.from(table).select(cols).eq('store_id', store).range(from, from + page - 1), 6000);
+    if (r.error) throw r.error;
+    out.push(...(r.data || []));
+    if (!r.data || r.data.length < page) break;
+  }
+  return out;
+}
+
+/* --- Velodex: utstilt / mangler stelnummer / ikke utstilt --- */
+function bikeStats(rows){
+  let shown = 0, missing = 0, off = 0;
+  for (const b of rows){
+    if (b.hidden || b.discontinued) continue;
+    if (b.display_status === 'non_display'){ off++; continue; }
+    shown++;
+    if (!String(b.frame == null ? '' : b.frame).trim()) missing++;
+  }
+  return { shown, missing, off };
+}
+function paintBikes(s){
+  const cells = [
+    { k:'Utstilt', n:s.shown, unit: s.shown === 1 ? 'sykkel' : 'sykler' },
+    { k:'Mangler stelnr.', n:s.missing, tone: s.missing ? 'warn' : 'ok', title:'Utstilte sykler uten stelnummer' },
+    { k:'Ikke utstilt', n:s.off, title:'Registrert i butikken, men tatt av utstillingen' },
+  ];
+  const line = !s.shown && !s.off ? 'Ingen sykler registrert i denne butikken ennå.'
+    : s.missing ? `${s.missing} ${s.missing === 1 ? 'utstilt sykkel mangler' : 'utstilte sykler mangler'} stelnummer.`
+    : 'Alle utstilte sykler har stelnummer ✓';
+  renderStats('Velodex', cells, line, s.missing ? 'warn' : (s.shown ? 'ok' : ''));
+}
+
+/* --- ButikkPlanlegger: samme dagslogikk som tavla i tasks.html --- */
+const U2F = { none:'once', day:'daily', week:'weekly', month:'monthly', hour:'daily' };
+const ymd = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+function occursToday(t, now){
+  if (t.freq === 'daily') return true;
+  if (!t.due) return false;
+  const due = new Date(t.due), wd = d => (d.getDay() + 6) % 7;
+  if (t.freq === 'weekly') return wd(due) === wd(now);
+  if (t.freq === 'monthly') return due.getDate() === now.getDate();
+  return due.toDateString() === now.toDateString();
+}
+function timeOn(t, d){
+  const dt = t.dayTimes || {}, iso = d.getDay() === 0 ? 7 : d.getDay();
+  const v = dt[String(iso)] || dt.d;
+  if (v) return v;
+  if (!t.due) return null;
+  const x = new Date(t.due);
+  return p2(x.getHours()) + ':' + p2(x.getMinutes());
+}
+/* Står oppgaven på «I dag»-tavla? Gjentakende: forekommer i dag. Engangs: uten frist eller frist i dag;
+   gamle MIDDELS-oppgaver henger med (rollover), KRITISK/LAV blir stående på sin egen dag. */
+function onTodayBoard(t, now){
+  if (t.freq !== 'once') return occursToday(t, now);
+  if (!t.due) return true;
+  const due = new Date(t.due), s0 = new Date(now); s0.setHours(0,0,0,0);
+  const s1 = new Date(s0); s1.setDate(s1.getDate() + 1);
+  if (due >= s1) return false;
+  if (due < s0) return t.status !== 'done' && t.priority === 'medium';
+  return true;
+}
+function isOverdue(t, now){
+  if (t.status === 'done' || !t.due) return false;
+  if (t.freq === 'once') return new Date(t.due) < now;
+  if (!occursToday(t, now)) return false;
+  const ts = timeOn(t, now); if (!ts) return false;
+  const occ = new Date(now); occ.setHours(+ts.slice(0,2), +ts.slice(3,5), 59, 0);
+  return occ < now;
+}
+function taskStats(rows, me, now){
+  const today = ymd(now);
+  const list = rows.map(r => ({
+    title: r.title || '', status: r.status || 'todo', priority: r.priority || 'medium', freq: U2F[r.recur_unit] || 'once',
+    due: r.due_at, lastDone: r.last_done_at, dayTimes: (r.day_times && typeof r.day_times === 'object') ? r.day_times : {},
+    who: (r.day_assignees && r.day_assignees[today]) || []
+  })).filter(t => onTodayBoard(t, now)
+    /* engangs som er fullført en annen dag hører ikke til dagens tavle */
+    && !(t.status === 'done' && t.freq === 'once' && !(t.lastDone && ymd(new Date(t.lastDone)) === today)));
+  const done = list.filter(t => t.status === 'done').length;
+  const open = list.filter(t => t.status !== 'done');
+  const late = open.filter(t => isOverdue(t, now));
+  const overdue = late.length;
+  const mine = me ? open.filter(t => t.who.includes(me)).length : null;
+  const nowHM = p2(now.getHours()) + ':' + p2(now.getMinutes());
+  const next = open.map(t => ({ t, at: timeOn(t, now) })).filter(x => x.at && x.at >= nowHM)
+    .sort((a, b) => a.at.localeCompare(b.at))[0] || null;
+  return { total: list.length, done, open: open.length, overdue, firstLate: late[0] ? late[0].title : '', mine, next };
+}
+function paintTasks(s){
+  const cells = [
+    { k:'Gjort i dag', n:s.done, unit:'av ' + fmtInt(s.total), bar: s.total ? s.done / s.total : 0, tone: s.total && s.done === s.total ? 'done' : '' },
+    { k:'Overtid', n:s.overdue, tone: s.overdue ? 'bad' : 'ok', title:'Åpne oppgaver som har passert klokkeslettet' },
+  ];
+  if (s.mine != null) cells.push({ k:'Dine i dag', n:s.mine, title:'Åpne oppgaver du er satt opp på i dag' });
+  let line, tone = '';
+  if (!s.total) line = 'Ingen oppgaver på tavla i dag.';
+  else if (!s.open){ line = 'Alt er gjort for i dag ✓'; tone = 'ok'; }
+  else if (s.overdue){ line = s.overdue === 1 ? `På overtid: ${s.firstLate}` : `På overtid: ${s.firstLate} og ${s.overdue - 1} til`; tone = 'bad'; }
+  else if (s.next) line = `Neste: ${s.next.t.title} · kl. ${s.next.at}`;
+  else line = `${s.open} ${s.open === 1 ? 'oppgave gjenstår' : 'oppgaver gjenstår'} i dag.`;
+  renderStats('Tasks', cells, line, tone);
+}
+
+let countSeq = 0;   /* butikkbytte/innlogging: et svar underveis får ikke overskrive nyere tilstand */
 async function loadCounts(){
-  const v = document.getElementById('liveVelodex'), k = document.getElementById('liveTasks');
-  if (!T || !T.sb || !T.storeId()){ fallback(v); fallback(k); return; }
-  const store = T.storeId();
-  try {
-    const r = await TMO(T.sb.from('bikes').select('uid', {count:'exact', head:true}).eq('store_id', store).eq('display_status','on_display'), 4000);
-    if (r.error || r.count == null) fallback(v);
-    else countTo(v, r.count, r.count === 1 ? 'sykkel på utstilling' : 'sykler på utstilling');
-  } catch(e){ fallback(v); }
-  try {
-    const r = await TMO(T.sb.from('tasks').select('id', {count:'exact', head:true}).eq('store_id', store).neq('status','done'), 4000);
-    if (r.error || r.count == null) fallback(k);
-    else countTo(k, r.count, r.count === 1 ? 'åpen oppgave' : 'åpne oppgaver');
-  } catch(e){ fallback(k); }
+  const seq = ++countSeq;
+  if (!T || !T.sb || !T.storeId()){ fallback('Velodex'); fallback('Tasks'); return; }
+  const store = T.storeId(), me = T.getUser() ? T.getUser().tag : null;
+  const bikesP = fetchStoreRows('bikes', 'frame,hidden,discontinued,display_status', store)
+    .then(rows => { if (seq === countSeq) paintBikes(bikeStats(rows)); })
+    .catch(() => { if (seq === countSeq) fallback('Velodex'); });
+  const tasksP = fetchStoreRows('tasks', 'title,status,priority,recur_unit,due_at,last_done_at,day_times,day_assignees', store)
+    .then(rows => { if (seq === countSeq) paintTasks(taskStats(rows, me, new Date())); })
+    .catch(() => { if (seq === countSeq) fallback('Tasks'); });
+  await Promise.all([bikesP, tasksP]);
 }
-let wikiSeq = 0;   /* rask inn/utlogging: et svar underveis får ikke overskrive nyere tilstand */
+/* Tavla endrer seg gjennom dagen (overtid, neste oppgave): oppdater hvert 5. minutt når fanen er synlig. */
+setInterval(() => { if (!document.hidden && storesReady) loadCounts(); }, 5 * 60 * 1000);
+
+/* --- Kunnskapsbase: snarveier (innlogget) + forslag som venter (butikksjef/IT) --- */
+let wikiSeq = 0;
 async function loadWiki(){
-  const w = document.getElementById('liveWiki');
   const seq = ++wikiSeq;
-  if (!T || !T.getUser() || !T.sb){ w.textContent = 'Intern: logg inn for innhold'; return; }
+  if (!T || !T.getUser() || !T.sb){
+    fallback('Wiki');
+    note($id('liveWiki'), 'Intern: logg inn for snarveier og artikler');
+    return;
+  }
   try {
-    const l = await TMO(T.rpcAuth('get_links'), 4000);
+    const [links, sugg] = await Promise.all([
+      TMO(T.rpcAuth('get_links'), 4000),
+      T.canManage() ? TMO(T.rpcAuth('get_suggestions', { p_status:'open' }), 4000).catch(() => null) : Promise.resolve(null),
+    ]);
     if (seq !== wikiSeq) return;
-    const n = Array.isArray(l) ? l.length : 0;
-    countTo(w, n, n === 1 ? 'snarvei klar' : 'snarveier klare');
-  } catch(e){ if (seq === wikiSeq) fallback(w); }   /* dekker også 'no-auth'-avvisning, stille */
+    const l = Array.isArray(links) ? links : [];
+    const xal = l.filter(x => x.kind === 'xal').length;
+    const cells = [{ k:'Snarveier', n:l.length }, { k:'XAL-kommandoer', n:xal }];
+    let line = 'Søk i artikler, kilder og kommandoer.', tone = '';
+    if (Array.isArray(sugg)){
+      cells.push({ k:'Forslag', n:sugg.length, tone: sugg.length ? 'warn' : 'ok', title:'Endringsforslag som venter på behandling' });
+      if (sugg.length){ line = `${sugg.length} ${sugg.length === 1 ? 'endringsforslag venter' : 'endringsforslag venter'} på deg.`; tone = 'warn'; }
+    }
+    renderStats('Wiki', cells, line, tone);
+  } catch(e){ if (seq === wikiSeq) fallback('Wiki'); }   /* dekker også 'no-auth'-avvisning, stille */
 }
-/* Kasseoppgjør leser fra localStorage, ikke Supabase — ingen nettverkskall her. */
+
+/* --- Kasseoppgjør: leser lokal historikk (localStorage), ingen nettverkskall --- */
 function loadKasse(){
-  const el = document.getElementById('liveKasse');
   try {
     const rows = JSON.parse(localStorage.getItem('th.kasse.sessions.v1') || '[]');
     if (!Array.isArray(rows) || !rows.length) return;
-    const latest = rows.slice().sort((a, b) => String(b.session_date).localeCompare(String(a.session_date)))[0];
+    const latest = rows.filter(r => r && r.session_date).sort((a, b) =>
+      String(b.session_date).localeCompare(String(a.session_date)) || String(b.counted_at || '').localeCompare(String(a.counted_at || '')))[0];
+    if (!latest) return;
     const [y, m, d] = String(latest.session_date).split('-');
-    const diff = (latest.sections.safe.total_ore || 0) - (latest.sections.safe.target_ore || 0);
-    el.textContent = diff === 0
-      ? `Sist talt ${d}.${m} · safen stemte`
-      : `Sist talt ${d}.${m} · avvik ${(diff / 100).toLocaleString('nb-NO')} kr`;
-  } catch { el.textContent = el.dataset.static; }
+    const isToday = latest.session_date === ymd(new Date());
+    const safe = (latest.sections && latest.sections.safe) || {};
+    const known = typeof safe.total_ore === 'number';
+    const diff = known ? safe.total_ore - (safe.target_ore || 0) : null;
+    const kr = o => (o > 0 ? '+' : o < 0 ? '−' : '') + Math.abs(o / 100).toLocaleString('nb-NO', { maximumFractionDigits: 2 });
+    const cells = [
+      { k:'Sist talt', v: isToday ? 'I dag' : `${d}.${m}`, tone: isToday ? 'ok' : '' },
+      { k:'Safe', v: diff == null ? '–' : diff === 0 ? 'Stemmer' : kr(diff), unit: diff ? 'kr' : '', tone: diff == null ? '' : diff === 0 ? 'ok' : 'bad',
+        title: diff == null ? '' : diff === 0 ? 'Safen stemte med målet' : 'Avvik mot målet for safen' },
+      { k:'Status', v: latest.status === 'verified' ? 'Godkjent' : 'Lagret', tone: latest.status === 'verified' ? 'ok' : '',
+        title: latest.status === 'verified' ? 'Kontrollert og godkjent' : 'Lagret, venter på godkjenning' },
+    ];
+    const line = isToday ? 'Dagens telling er registrert.' : 'Ingen telling registrert i dag.';
+    renderStats('Kasse', cells, line);
+  } catch { fallback('Kasse'); }
 }
 loadKasse();
 
