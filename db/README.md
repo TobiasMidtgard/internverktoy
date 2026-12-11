@@ -24,6 +24,24 @@ node --env-file=db/.env db/run.mjs supabase/tasks_v7.sql
 
 (Claude kjører disse kommandoene for deg når `db/.env` finnes.)
 
+## Automatisk ved merge (GitHub Actions)
+
+Workflowen `.github/workflows/migrate-db.yml` kjører **nye** filer i `supabase/` mot
+produksjonsdatabasen når de merges til `main`, i den rekkefølgen de ble lagt til. Den bruker
+de samme repo-secretene som backupen (`DB_PGHOST`, `DB_PGPORT`, `DB_PGUSER`, `DB_PGPASSWORD`,
+`BACKUP_PASSPHRASE`).
+
+- Det tas en kryptert backup (artifakt `pre-migrate-backup-N`, 30 dager) før noe kjøres.
+- Filer som står i `schema_migrations` hoppes over, så samme migrering kjøres aldri to ganger.
+- En **endret** eldre fil kjøres aldri automatisk (gir bare en advarsel): mange gamle migreringer
+  ble kjørt i SQL-editoren uten loggføring, og en re-kjøring kan slette data.
+- Feiler en migrering stopper resten, og det opprettes et issue.
+- Manuelt: Actions → «Migrate database» → **Run workflow**. Skriv inn filer
+  (f.eks. `supabase/stores_v3.sql db/test_stores_v3.sql`). Med «Bare sjekk» avkrysset vises bare
+  om de er kjørt; fjern krysset for å kjøre dem.
+
+En ny migrering trenger derfor bare å merges. Sider og database oppdateres samtidig.
+
 ## Ad-hoc spørringer og lokal backup
 
 ```bash
