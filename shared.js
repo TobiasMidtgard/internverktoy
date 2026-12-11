@@ -86,9 +86,10 @@ window.THelper = (function () {
   const storedStore = () => { try { return localStorage.getItem(STORE_KEY); } catch { return null; } };
   function setStore(id){ try { localStorage.setItem(STORE_KEY, id); } catch {} }
   const stores  = () => _stores || [];
+  let _storesFailed = false;     // list_stores feilet (nett): fall tilbake til siste valg
   const storeId = () => {
     const want = storedStore();
-    if (!_stores) return want;   // før lasting: siste valg (rask første tegning)
+    if (!_stores || _storesFailed) return want;   // før lasting / ved nettfeil: siste valg
     return (_stores.find(x => x.id === want) || _stores[0] || {}).id || null;
   };
   const storeName = () => (stores().find(x => x.id === storeId()) || {}).name || '';
@@ -103,7 +104,12 @@ window.THelper = (function () {
     if (error && s) {                       // utløpt sesjon: vis butikkene uten innlogging
       ({ data, error } = await sb.rpc('list_stores', {}));
     }
-    _stores = error ? [] : (data || []);
+    /* Nettfeil: behold siste valgte butikk i stedet for å late som brukeren ikke har noen.
+       Før ga en kortvarig feil her «ikke lagt til i noen butikk» og et tomt sykkellerret.
+       Redigering forblir av (canEditStore krever lista), lesing fungerer som før. */
+    if (error) { _storesFailed = true; _stores = []; return _stores; }
+    _storesFailed = false;
+    _stores = data || [];
     const id = storeId();
     if (id && id !== storedStore()) setStore(id);
     return _stores;
