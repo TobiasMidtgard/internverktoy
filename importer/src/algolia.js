@@ -25,10 +25,10 @@ const BIKE_FACETS = [[
 // Pages through the index (Algolia caps hitsPerPage at 1000) so partial results
 // can't masquerade as the full catalogue and trigger a false discontinued-sweep.
 /* Én katalog per land. Svenske butikker selger svenske produkter (egne varenumre og priser
-   i SEK) fra thansen.se. Den svenske indeksen og kategorinavnene er ikke bekreftet fra
-   utviklingsmiljøet (Algolia er blokkert der): vi spør på hele «Cykel > Cyklar» og beholder
-   bare treff med en URL under de kompletta cykelkategoriene på thansen.se/cykel/cyklar
-   (ikke sparkcyklar/rullatorer). Gir det 0 treff, hoppes Sverige over uten å skrive noe. */
+   i SEK) fra thansen.se. Bekreftet 2026-12-11: indeksen thansen_se_products finnes, og
+   node_tree.name:Cyklar gir 266 treff. Vi beholder bare treff med en URL under de komplette
+   cykelkategoriene (ikke sparkcyklar/rullatorer). Svenske URL-er har «/pn-123», norske «/pn123».
+   Gir det 0 treff, hoppes Sverige over uten å skrive noe. */
 export const COUNTRIES = {
   NO: {
     country: 'NO', index: INDEX, base: 'https://www.thansen.no',
@@ -37,7 +37,7 @@ export const COUNTRIES = {
   },
   SE: {
     country: 'SE', index: 'thansen_se_products', base: 'https://www.thansen.se',
-    facetFilters: [['al_menu.lvl1:Cykel > Cyklar']],
+    facetFilters: [['node_tree.name:Cyklar']],
     keep: h => /\/cykel\/cyklar\/(elcykel|barncyklar|juniorcyklar|mountainbikes|herrcyklar|damcyklar|racer-gravel|hopfallbara|bmx|laadcykel)/i.test(h.url || ''),
     spareFacet: 'node_tree.name:Reservdelar',
   },
